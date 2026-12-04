@@ -22,6 +22,10 @@ Backend (`cd backend`): `bun install`, `bun dev`, `bun run build` (tsc, the type
 Frontend (`cd frontend`): `bun install`, `bun dev`, `bun run lint`, `bun run build`.
 There is no automated test suite. Validate with `bun run build` (both packages) and `bun run lint` (frontend), plus manual checks where relevant.
 
+## Git commits
+
+- Use commit messages in the form `feat: message`, `fix: message`, or `chore: message`, matching the change.
+
 ## Architecture rules
 
 - Backend layering: `routes → controllers → services → repositories → models`. Controllers validate input and map responses, services hold business logic, and only repositories touch Sequelize queries.
