@@ -10,5 +10,5 @@ export interface ProductListFilters {
   maxPrice: number;
 }
 
-// Inclusive min/max price range for the catalog price slider (CAD). 
+// Inclusive min/max range for offers in the selected region.
 export type ProductPriceRange = [min: number, max: number];

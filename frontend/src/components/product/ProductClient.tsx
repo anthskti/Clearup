@@ -1,5 +1,7 @@
 "use client";
 
+import { useRegion } from "@/components/RegionProvider";
+
 import { useState } from "react";
 import ProductImage from "@/components/ui/ProductImage";
 import dynamic from "next/dynamic";
@@ -32,6 +34,7 @@ export default function ProductClient({
   product,
   merchantList,
 }: ProductClientProps) {
+  const region = useRegion();
   const config =
     DETAIL_CONFIG[product.category] ?? DETAIL_CONFIG.default;
 
@@ -196,7 +199,7 @@ export default function ProductClient({
 
             {merchantList.length === 0 ? (
               <p className="rounded-lg border border-zinc-200 bg-white p-4 text-sm text-zinc-600">
-                No store offers are available for this product yet.
+                No retailers listed for {region === "US" ? "the United States" : "Canada"} yet.
               </p>
             ) : (
             <div className="overflow-hidden rounded-lg">
@@ -257,8 +260,8 @@ export default function ProductClient({
                         {merchant.stock === false
                           ? "Out of stock"
                           : merchant.price == null
-                            ? "Price unavailable"
-                            : `CA $${merchant.price.toFixed(2)}`}
+                            ? "-"
+                            : `$${merchant.price.toFixed(2)}`}
                       </td>
                       <td className="px-1 py-4 text-right sm:px-4">
                         <a

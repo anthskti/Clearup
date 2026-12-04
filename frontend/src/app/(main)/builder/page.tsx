@@ -1,4 +1,5 @@
 "use client";
+
 import Link from "next/link";
 import { useCallback, useMemo, useState, useTransition } from "react";
 import { Plus, ExternalLink, X } from "lucide-react";
@@ -189,6 +190,7 @@ export default function Builder() {
   const hasPricedProduct = routine.some((step) =>
     step.products.some((product) => product.price != null),
   );
+  const pricedItemCount = routine.reduce((count, step) => count + step.products.filter((product) => product.price != null).length, 0);
   const totalItems = routine.reduce(
     (acc, step) => acc + step.products.length,
     0,
@@ -301,7 +303,7 @@ export default function Builder() {
                     {step.products.some((product) => product.price != null)
                       ? `$${step.products
                           .reduce((s, p) => s + (p.price ?? 0), 0)
-                          .toFixed(2)}`
+                          .toFixed(2)}${step.products.some((product) => product.price == null) ? " partial" : ""}`
                       : "-"}
                   </span>
                 )}
@@ -446,8 +448,9 @@ export default function Builder() {
                 Estimated total
               </div>
               <div className="text-2xl font-extrabold text-black">
-                {hasPricedProduct ? `CA $${totalPrice.toFixed(2)}` : "-"}
+                {hasPricedProduct ? `$${totalPrice.toFixed(2)}` : "-"}
               </div>
+              {hasPricedProduct && pricedItemCount < totalItems && <p className="mt-1 text-xs text-zinc-500">Partial total · {totalItems - pricedItemCount} price{totalItems - pricedItemCount === 1 ? "" : "s"} missing</p>}
             </div>
             <div className="flex gap-3">
               <span className="hidden sm:flex items-center text-sm font-medium text-zinc-500 mr-2">

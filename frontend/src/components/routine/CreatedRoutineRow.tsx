@@ -1,20 +1,20 @@
 import Link from "next/link";
 import { ArrowRight, FlaskConical } from "lucide-react";
-import {
-  estimatedPriceFromRoutineProducts,
-  previewUrlsFromRoutineProducts,
-} from "@/components/guides/RoutinePreviewCard";
+import { previewUrlsFromRoutineProducts } from "@/components/guides/RoutinePreviewCard";
 import ProductImage from "@/components/ui/ProductImage";
 import { skinTypeLabel } from "@/lib/routineSkinTypeTags";
 import type { RoutineWithProducts } from "@/types/routine";
 
 export default function CreatedRoutineRow({
   routine,
+  total,
+  missingPriceCount,
 }: {
   routine: RoutineWithProducts;
+  total: number;
+  missingPriceCount: number;
 }) {
   const previewUrls = previewUrlsFromRoutineProducts(routine);
-  const estimatedTotal = estimatedPriceFromRoutineProducts(routine);
   const productCount = routine.products?.length ?? 0;
   const skinTypes = (routine.skinTypeTags ?? []).map(skinTypeLabel).join(" · ");
 
@@ -66,8 +66,9 @@ export default function CreatedRoutineRow({
         </div>
 
         <div className="col-start-2 row-span-2 row-start-1 text-right lg:col-start-auto lg:row-span-1 lg:row-start-auto">
-          <p className="text-xs text-zinc-500">Estimated</p>
-          <p className="mt-1 text-sm font-semibold text-zinc-800">CA ${estimatedTotal.toFixed(0)}</p>
+          <p className="text-xs text-zinc-500">{missingPriceCount ? "Partial" : "Estimated"}</p>
+          <p className="mt-1 text-sm font-semibold text-zinc-800">{total > 0 ? `$${total.toFixed(0)}` : "-"}</p>
+          {missingPriceCount > 0 && <p className="text-xs text-zinc-500">{missingPriceCount} missing</p>}
           <span className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-brand">
             View routine
             <ArrowRight className="size-3.5" aria-hidden="true" />

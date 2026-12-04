@@ -12,6 +12,8 @@ export type FeaturedRoutineCard = {
   skinTypeTags: SkinType[];
   previewImageUrls: string[];
   estimatedTotalPrice: number;
+  pricedProducts: number;
+  missingPriceCount: number;
 };
 
 export default function FeaturedRoutinesClient({
@@ -74,6 +76,8 @@ export default function FeaturedRoutinesClient({
             skinTypeTags={routine.skinTypeTags}
             previewImageUrls={routine.previewImageUrls}
             estimatedTotalPrice={routine.estimatedTotalPrice}
+            pricedProducts={routine.pricedProducts}
+            missingPriceCount={routine.missingPriceCount}
             showFeaturedStar
           />
         ))}

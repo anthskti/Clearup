@@ -15,6 +15,8 @@ function asCandidate(routine: FeaturedRoutine): FeaturedRoutineCandidate {
     skinTypeTags: routine.skinTypeTags ?? [],
     previewImageUrls: routine.previewImageUrls ?? [],
     estimatedTotalPrice: routine.estimatedTotalPrice ?? 0,
+    pricedProducts: routine.pricedProducts ?? 0,
+    missingPriceCount: routine.missingPriceCount ?? 0,
   };
 }
 
@@ -38,9 +40,11 @@ function parseRoutineId(input: string): number | null {
 export function ContentGuidesClient({
   initialFeatured,
   featuredLimit,
+  region,
 }: {
   initialFeatured: FeaturedRoutine[];
   featuredLimit: number;
+  region: "CA" | "US";
 }) {
   const initialDraft = useMemo(() => initialFeatured.map(asCandidate), [initialFeatured]);
   const [draft, setDraft] = useState(initialDraft);
@@ -82,7 +86,7 @@ export function ContentGuidesClient({
     }
     setSearching(true);
     try {
-      const result = await getFeaturedRoutineCandidate(routineId);
+      const result = await getFeaturedRoutineCandidate(routineId, region);
       if (requestId === lookupRequest.current) setCandidate(result);
     } catch (cause: unknown) {
       if (requestId === lookupRequest.current) {

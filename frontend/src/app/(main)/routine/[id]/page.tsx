@@ -1,3 +1,4 @@
+import { getRequestRegion } from "@/lib/region.server";
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import ProductImage from "@/components/ui/ProductImage";
@@ -81,7 +82,8 @@ export default async function ViewRoutine({ params }: RoutineProps) {
     routineProducts
       ?.map((rp) => rp.product?.id)
       .filter((id): id is number => typeof id === "number" && id > 0) ?? [];
-  const offersByProductId = await getMerchantOffersByProductIds(productIds);
+  const region = await getRequestRegion();
+  const offersByProductId = await getMerchantOffersByProductIds(productIds, region);
 
   const canEditRoutine =
     effectiveUser?.id === routineData.userId || effectiveUser?.role === "admin";
@@ -119,6 +121,8 @@ export default async function ViewRoutine({ params }: RoutineProps) {
     (acc, step) => acc + step.products.length,
     0,
   );
+  const pricedItems = finalRoutine.flatMap((step) => step.products).filter((product) => getDisplayPrice(product.id) !== null).length;
+  const missingPriceCount = totalItems - pricedItems;
   const authorName = routineData.author?.name || "ClearUp User";
 
   return (
@@ -152,8 +156,8 @@ export default async function ViewRoutine({ params }: RoutineProps) {
             <div className="flex flex-col items-start gap-4 sm:flex-row sm:flex-wrap sm:justify-between">
               <div>
                 <h2 className="text-sm font-medium text-zinc-500">Total price</h2>
-                <p className="mt-2 text-2xl font-semibold tracking-tight text-zinc-900">{totalPrice === null ? "Price unavailable" : `CA $${totalPrice.toFixed(2)}`}</p>
-                <p className="mt-1 text-xs text-zinc-500">{totalItems} products</p>
+                <p className="mt-2 text-2xl font-semibold tracking-tight text-zinc-900">{totalPrice === null ? "-" : `$${totalPrice.toFixed(2)}`}</p>
+                <p className="mt-1 text-xs text-zinc-500">{totalItems} products{missingPriceCount > 0 ? ` · partial, ${missingPriceCount} missing price${missingPriceCount === 1 ? "" : "s"}` : " · all products priced"}</p>
               </div>
               {routineData.skinTypeTags.length > 0 && (
                 <div className="max-w-32">
@@ -172,7 +176,6 @@ export default async function ViewRoutine({ params }: RoutineProps) {
         <section aria-labelledby="routine-products-title">
           <div className="mb-4 flex items-baseline justify-between gap-3">
             <h2 id="routine-products-title" className="text-xl font-semibold text-zinc-900">The products</h2>
-            <span className="text-xs text-zinc-500">Prices in CAD</span>
           </div>
         {/* Table header */}
         <div className="hidden md:grid grid-cols-12 gap-4 text-zinc-600 font-semibold text-sm border-b border-zinc-200 px-2 pb-2 mb-2">
@@ -210,7 +213,7 @@ export default async function ViewRoutine({ params }: RoutineProps) {
                 {/* Mobile Price Display, top corner */}
                 {step.products.length > 0 && (
                   <span className="md:hidden font-bold text-zinc-900">
-                    {stepPrice === null ? "-" : `CA $${stepPrice.toFixed(2)}`}
+                    {stepPrice === null ? "-" : `$${stepPrice.toFixed(2)}${step.products.some((product) => getDisplayPrice(product.id) === null) ? " partial" : ""}`}
                   </span>
                 )}
               </div>
@@ -254,7 +257,7 @@ export default async function ViewRoutine({ params }: RoutineProps) {
                             <span className="font-semibold text-zinc-900">{prod.name}</span>
                           </Link>
                           <div className="mt-2 flex flex-wrap items-center gap-2 md:hidden">
-                            {displayPrice !== null && <span className="text-sm font-medium text-zinc-700">CA ${displayPrice.toFixed(2)}</span>}
+                            <span className="text-sm font-medium text-zinc-700">{displayPrice === null ? "-" : `$${displayPrice.toFixed(2)}`}</span>
                             <span className="text-xs text-zinc-500">via</span>
                             {merchantHref ? (
                               <a

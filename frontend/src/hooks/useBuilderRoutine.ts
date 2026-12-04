@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback, useSyncExternalStore } from "react";
+import { useRegion } from "@/components/RegionProvider";
+import { useState, useEffect, useCallback, useSyncExternalStore, useRef } from "react";
 import { Product, ProductCategory, type CatalogError } from "@/types/product";
 import { pickLowestPriceOffer } from "@/lib/products";
 import { useBuilderDraftPersistence } from "@/hooks/useBuilderDraftPersistence";
@@ -112,15 +113,20 @@ function serializeRoutine(routine: RoutineSlot[]) {
 }
 
 export const useBuilderRoutine = () => {
+  const region = useRegion();
   const isClient = useSyncExternalStore(emptySubscribe, () => true, () => false);
   const [routine, setRoutine] = useState<RoutineSlot[]>(createEmptyRoutine);
   const [isLoaded, setIsLoaded] = useState(false);
   const [offerFailures, setOfferFailures] = useState<Record<number, CatalogError>>({});
   const [isRetryingOffers, setIsRetryingOffers] = useState(false);
   const [offerRequestIds, setOfferRequestIds] = useState<number[]>([]);
+  const [pricesRegion, setPricesRegion] = useState<"CA" | "US" | null>(null);
+  const pricesRegionRef = useRef<"CA" | "US" | null>(null);
 
   if (isClient && !isLoaded) {
-    setRoutine(readStoredRoutine());
+    const restored = readStoredRoutine();
+    setRoutine(restored);
+    setOfferRequestIds([...new Set(restored.flatMap((slot) => slot.products.map((product) => product.id)))]);
     setIsLoaded(true);
   }
 
@@ -130,13 +136,18 @@ export const useBuilderRoutine = () => {
     if (!offerRequestIds.length) return;
     const controller = new AbortController();
 
-    void getCatalogMerchantOffersByProductIds(offerRequestIds, { signal: controller.signal }).then(({ offers, failedIds, error }) => {
+    void getCatalogMerchantOffersByProductIds(offerRequestIds, { signal: controller.signal }, region).then(({ offers, failedIds, error }) => {
       if (controller.signal.aborted) return;
+      const previousPriceRegion = pricesRegionRef.current;
+      pricesRegionRef.current = region;
+      setPricesRegion(region);
       setRoutine((previous) => previous.map((slot) => ({
         ...slot,
         products: slot.products.map((product) => {
           // A failed response never replaces a previously loaded price.
-          if (offers[product.id] === undefined) return product;
+          if (offers[product.id] === undefined) return previousPriceRegion === region
+            ? product
+            : { ...product, price: null, merchant: "-", merchantLogo: "-", merchantLink: undefined };
           const bestOffer = pickLowestPriceOffer(offers[product.id]);
           return {
             ...product,
@@ -162,17 +173,15 @@ export const useBuilderRoutine = () => {
       }));
     }).finally(() => {
       if (controller.signal.aborted) return;
-      // Keep any newer additions queued while this request was completing.
-      setOfferRequestIds((current) => current === offerRequestIds ? [] : current);
       setIsRetryingOffers(false);
     });
 
     return () => controller.abort();
-  }, [offerRequestIds]);
+  }, [offerRequestIds, region]);
 
   const addProductToSlot = useCallback(
     async (category: ProductCategory, product: Product) => {
-      const cachedOffers = getCachedCatalogMerchantOffers(product.id);
+      const cachedOffers = getCachedCatalogMerchantOffers(product.id, region);
       const bestOffer = cachedOffers ? pickLowestPriceOffer(cachedOffers) : null;
       // Add product to the array for the slot if not already present
       setRoutine((prev) => {
@@ -201,7 +210,7 @@ export const useBuilderRoutine = () => {
       // The effect batches additions and restarts cancelled work in Strict Mode.
       setOfferRequestIds((previous) => [...new Set([...previous, product.id])]);
     },
-    [],
+    [region],
   );
 
   // If productId is provided, remove that single product from the slot;
@@ -298,8 +307,13 @@ export const useBuilderRoutine = () => {
     };
   }, [isLoaded, addProductToSlot]);
 
+  const visibleRoutine = pricesRegion === region ? routine : routine.map((slot) => ({
+    ...slot,
+    products: slot.products.map((product) => ({ ...product, price: null, merchant: "-", merchantLogo: "-", merchantLink: undefined })),
+  }));
+
   return {
-    routine,
+    routine: visibleRoutine,
     isLoaded,
     persistence,
     addProductToSlot,

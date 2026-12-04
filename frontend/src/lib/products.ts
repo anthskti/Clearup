@@ -5,6 +5,7 @@ import { PRODUCT_PRICE_SLIDER_MAX } from "@/constants/productFilters";
 import { parseSkinTypeTagsFromParam } from "@/lib/routineSkinTypeTags";
 import { mutationHeaders } from "@/lib/mutationHeaders";
 import type { ImportAccepted, ImportIssue, ImportPage, ImportRun } from "@/types/import";
+import { DEFAULT_REGION, type Region } from "@/lib/region";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5050";
 
@@ -99,7 +100,9 @@ export function pickLowestPriceOffer(
 // One request returns current offers per product id without serving cached prices.
 export async function getMerchantOffersByProductIds(
   productIds: number[],
+  requestedRegion?: Region,
 ): Promise<Record<number, ProductMerchantWithDetails[]>> {
+  const region = requestedRegion ?? DEFAULT_REGION;
   const unique = [
     ...new Set(productIds.filter((id) => Number.isFinite(id) && id > 0)),
   ];
@@ -115,7 +118,7 @@ export async function getMerchantOffersByProductIds(
     const batch = sortedIds.slice(start, start + batchSize);
     const qs = batch.join(",");
     const res = await fetch(
-      `${API_URL}/api/products/merchants/batch?ids=${encodeURIComponent(qs)}`,
+      `${API_URL}/api/products/merchants/batch?ids=${encodeURIComponent(qs)}&region=${region}`,
       { cache: "no-store" },
     );
     if (!res.ok) {
@@ -154,6 +157,7 @@ export async function fetchProducts(
   const qs = new URLSearchParams({
     limit: String(limit),
     offset: String(offset),
+    region: options?.region ?? DEFAULT_REGION,
   });
   if (options?.search?.trim()) {
     qs.set("search", options.search.trim());
@@ -227,6 +231,7 @@ export async function fetchProductsByCategory(
   const qs = new URLSearchParams({
     limit: String(limit),
     offset: String(offset),
+    region: options?.region ?? DEFAULT_REGION,
   });
   if (options?.search?.trim()) {
     qs.set("search", options.search.trim());
@@ -301,8 +306,10 @@ export const getProductById = async (id: string): Promise<Product> => {
 
 export const getMerchantsByProductId = async (
   productId: string,
+  requestedRegion?: Region,
 ): Promise<ProductMerchantWithDetails[]> => {
-  const res = await fetch(`${API_URL}/api/products/id/${productId}/merchants`, {
+  const region = requestedRegion ?? DEFAULT_REGION;
+  const res = await fetch(`${API_URL}/api/products/id/${productId}/merchants?region=${region}`, {
     next: { revalidate: PRODUCT_MERCHANTS_REVALIDATE_SEC },
   });
   if (!res.ok) {
@@ -320,6 +327,8 @@ export const addMerchantByProductId = async (
     price: number;
     stock: boolean;
     shipping: string;
+    region: Region;
+    currency: "CAD" | "USD";
   },
 ): Promise<Product> => {
   const res = await fetch(`${API_URL}/api/products/id/${id}/merchants`, {

@@ -214,16 +214,17 @@ export function ImportsAdminClient() {
   };
 
   const requiredColumns = tab === "products"
-    ? "Required columns: name, brand, category, skinTypeSource."
+    ? "Required columns: name, brand, category, skinTypeSource. Product offers default to Canada/CAD; optional region and currency columns can override this."
     : tab === "offers"
-      ? "Required columns: productId, brand, name, merchant, website, price, status."
-      : "Required columns: brand, name, price, merchant, stock.";
+      ? "Required columns: productId, brand, name, merchant, website, price, status, region, currency. Use CA/CAD or US/USD. Amazon.ca must use CA/CAD; Amazon.com must use US/USD."
+      : "Required columns: brand, name, price, merchant, stock, region, currency. Use CA/CAD or US/USD.";
 
   return (
     <div className="space-y-6">
       <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
         Imports run in the background. You can leave this page and return to view status and the saved report.
       </div>
+      <p className="text-sm text-zinc-600">Currency prefixes must match the selected currency. Unknown historical offers remain unclassified and do not appear in regional comparisons.</p>
 
       <section className="space-y-4 rounded-xl border border-zinc-200 bg-white p-4 shadow-sm sm:p-5">
         <div className="grid grid-cols-1 gap-0.5 rounded-2xl bg-zinc-100 p-1 ring-1 ring-inset ring-zinc-900/5 contrast-more:ring-zinc-400 sm:grid-cols-3" aria-label="Import type">

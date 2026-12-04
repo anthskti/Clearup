@@ -12,6 +12,7 @@ import type {
   FeaturedRoutineCandidate,
 } from "@/types/routine-admin";
 import { SkinType } from "@/types/product";
+import type { Region } from "@/lib/region";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5050";
 
@@ -77,8 +78,9 @@ export const getFeaturedRoutines = async (): Promise<FeaturedRoutine[]> => {
 
 export async function getFeaturedRoutineCandidate(
   routineId: number,
+  region: Region = "CA",
 ): Promise<FeaturedRoutineCandidate> {
-  const res = await fetch(`${API_URL}/api/routines/admin/featured/candidate/${routineId}`, {
+  const res = await fetch(`${API_URL}/api/routines/admin/featured/candidate/${routineId}?region=${region}`, {
     cache: "no-store",
     credentials: "include",
   });
@@ -90,8 +92,8 @@ export async function getFeaturedRoutineCandidate(
 }
 
 // Public endpoint for landing page (no auth).
-export async function getPublicFeaturedRoutines(): Promise<FeaturedRoutine[]> {
-  const res = await fetch(`${API_URL}/api/routines/featured`, {
+export async function getPublicFeaturedRoutines(region: Region = "CA"): Promise<FeaturedRoutine[]> {
+  const res = await fetch(`${API_URL}/api/routines/featured?region=${region}`, {
     next: { revalidate: 120, tags: ["featured-routines"] },
   });
   if (!res.ok) {
@@ -109,6 +111,7 @@ export async function getPublicGuides(params: {
   maxPrice?: string;
   limit?: number;
   offset?: number;
+  region?: Region;
 }): Promise<GuideRoutinePage> {
   const search = new URLSearchParams();
   if (params.tags?.trim()) {
@@ -126,6 +129,7 @@ export async function getPublicGuides(params: {
   if (params.offset != null) {
     search.set("offset", String(params.offset));
   }
+  search.set("region", params.region ?? "CA");
   const qs = search.toString();
   const res = await fetch(
     `${API_URL}/api/routines/guides${qs ? `?${qs}` : ""}`,
