@@ -214,11 +214,15 @@ export class ProductImportService {
 
           if (storeUrl && (price > 0 || parsedPrice === -1)) {
             rowStage = "merchant_offer";
-            const offerRegion = this.parseOfferRegion(row);
+            // The current product scraper exports Canadian prices without market columns.
+            // Keep explicit market values strict; only an omitted pair defaults to CA/CAD.
+            const offerRegion = !row.region?.trim() && !row.currency?.trim()
+              ? { region: "CA" as const, currency: "CAD" as const }
+              : this.parseOfferRegion(row);
             const validatedOfferPrice = offerRegion ? parseOfferPrice(row.price, offerRegion.currency) : undefined;
             const rawStore = row.merchant?.trim().toLowerCase();
             if (!offerRegion || (rawStore === "amazon.ca" && offerRegion.region !== "CA") || (rawStore === "amazon.com" && offerRegion.region !== "US") || this.amazonDomainMismatch(storeUrl, offerRegion) || (parsedPrice !== 0 && validatedOfferPrice !== (parsedPrice === -1 ? null : price))) {
-              errors.push({ row: rowNumber, code: "MISSING_OFFER_REGION", message: "Product saved, but its offer needs region=CA,currency=CAD or region=US,currency=USD.", outcome: "partial_success", stage: "merchant_offer" });
+              errors.push({ row: rowNumber, code: "MISSING_OFFER_REGION", message: "Product saved, but its offer has an invalid region/currency pair, a mismatched Amazon domain, or a price currency that does not match the offer.", outcome: "partial_success", stage: "merchant_offer" });
               continue;
             }
             const merchant = await this.merchantRepository.findModelByName(merchantName);

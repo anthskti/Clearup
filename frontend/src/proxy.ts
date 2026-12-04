@@ -24,26 +24,14 @@ export function proxy(request: NextRequest) {
   }
   if (isStaticAsset) return NextResponse.next();
 
-  // Keep the selected market in every navigable URL. Query state wins over the
-  // remembered preference so shared links render the same currency.
-  const regions = request.nextUrl.searchParams.getAll("region");
-  const queryRegion = regions[0];
-  const rememberedRegion = request.cookies.get("clearup-region")?.value;
-  const region = queryRegion === "US" || queryRegion === "CA"
-    ? queryRegion
-    : rememberedRegion === "US" ? "US" : "CA";
-  if (regions.length !== 1 || queryRegion !== region) {
+  // Old shared links now use the visitor's saved preference, just like clean URLs.
+  if (request.nextUrl.searchParams.has("region")) {
     const url = request.nextUrl.clone();
     url.searchParams.delete("region");
-    url.searchParams.set("region", region);
     return NextResponse.redirect(url);
   }
 
-  const forwardedHeaders = new Headers(request.headers);
-  forwardedHeaders.set("x-clearup-region", region);
-  const response = NextResponse.next({ request: { headers: forwardedHeaders } });
-  response.cookies.set("clearup-region", region, { path: "/", maxAge: 31_536_000, sameSite: "lax" });
-  return response;
+  return NextResponse.next();
 }
 
 export const config = {

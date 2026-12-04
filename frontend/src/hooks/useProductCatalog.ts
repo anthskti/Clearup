@@ -50,7 +50,6 @@ export function useProductCatalog({
   const searchParams = useSearchParams();
   const scopeType = scope.type;
   const scopeSlug = scope.type === "category" ? scope.slug : "";
-  const region = searchParams.get("region") === "US" ? "US" : "CA";
   const basePath = catalogBasePath(scope);
 
   const [filters, setFilters] = useState(initialFilters);
@@ -190,9 +189,9 @@ export function useProductCatalog({
         paginationTarget.current = null;
         scrollToPage.current = null;
       }
-      navigateNow(queryFor(nextFilters, search, nextPage, region), replace);
+      navigateNow(queryFor(nextFilters, search, nextPage), replace);
     },
-    [navigateNow, region],
+    [navigateNow],
   );
 
   const updateFilters = useCallback(
@@ -200,9 +199,9 @@ export function useProductCatalog({
       paginationTarget.current = null;
       scrollToPage.current = null;
       setFilters(next);
-      scheduleReplace(queryFor(next, searchQuery, 1, region));
+      scheduleReplace(queryFor(next, searchQuery));
     },
-    [scheduleReplace, searchQuery, setFilters, region],
+    [scheduleReplace, searchQuery, setFilters],
   );
 
   const applyPriceFilter = useCallback(() => {

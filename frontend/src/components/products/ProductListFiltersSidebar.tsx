@@ -1,7 +1,8 @@
 "use client";
 
+import { useRegion } from "@/components/RegionProvider";
+
 import { useState } from "react";
-import { useSearchParams } from "next/navigation";
 import {
   CATEGORY_CONFIG,
   ALL_PRODUCTS_CONFIG,
@@ -79,7 +80,7 @@ export default function ProductListFiltersSidebar({
   availableBrands,
   showPriceApply = true,
 }: ProductListFiltersSidebarProps) {
-  const currency = useSearchParams().get("region") === "US" ? "USD" : "CAD";
+  const currency = useRegion() === "US" ? "USD" : "CAD";
   const config =
     scope.type === "all"
       ? ALL_PRODUCTS_CONFIG

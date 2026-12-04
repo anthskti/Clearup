@@ -1,5 +1,7 @@
 "use client";
 
+import { useRegion } from "@/components/RegionProvider";
+
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { LoaderCircle, SlidersHorizontal, X } from "lucide-react";
@@ -10,7 +12,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import PriceRangeFilter from "@/components/filters/PriceRangeFilter";
 import ProductFiltersSheet from "@/components/products/ProductFiltersSheet";
 import { formatPriceRangeLabel, toPriceRange } from "@/lib/priceRange";
-import { useSearchParams } from "next/navigation";
 import { ServiceNotice } from "@/components/ServiceNotice";
 import GuidesPagination, {
   buildGuidesHref,
@@ -28,8 +29,7 @@ export default function GuidesFilters({ initialTags, initialTagsParam, initialMi
   loadError: string | null;
   children: ReactNode;
 }) {
-  const searchParams = useSearchParams();
-  const region = searchParams.get("region") === "US" ? "US" : "CA";
+  const region = useRegion();
   const currency = region === "US" ? "USD" : "CAD";
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -45,7 +45,6 @@ export default function GuidesFilters({ initialTags, initialTagsParam, initialMi
   function navigate(nextTags: SkinType[], range: [number, number]) {
     paginationIntent.current = null;
     const params = new URLSearchParams();
-    params.set("region", region);
     if (nextTags.length) params.set("tags", nextTags.join(","));
     if (range[0] > 0) params.set("minPrice", String(range[0]));
     if (range[1] < GUIDES_PRICE_SLIDER_MAX) params.set("maxPrice", String(range[1]));
@@ -62,7 +61,6 @@ export default function GuidesFilters({ initialTags, initialTagsParam, initialMi
           initialTagsParam,
           initialMinPrice,
           initialMaxPrice,
-          region,
         ),
         { scroll: false },
       ),
@@ -227,7 +225,6 @@ export default function GuidesFilters({ initialTags, initialTagsParam, initialMi
               tags={initialTagsParam}
               minPrice={initialMinPrice}
               maxPrice={initialMaxPrice}
-              region={region}
               pending={pending}
               onPage={navigatePage}
             />

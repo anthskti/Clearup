@@ -1,4 +1,6 @@
 "use client";
+
+import { useRegion } from "@/components/RegionProvider";
 import Link from "next/link";
 import { useCallback, useMemo, useState, useTransition } from "react";
 import { Plus, ExternalLink, X } from "lucide-react";
@@ -9,7 +11,6 @@ import { authClient } from "@/lib/auth-client";
 import { getSessionRetryAt, isTemporaryAuthError } from "@/lib/auth-retry";
 import { AuthSessionUnavailable } from "@/components/AuthSessionUnavailable";
 import { useBuilderRoutine } from "@/hooks/useBuilderRoutine";
-import { useSearchParams } from "next/navigation";
 import { useBuilderProductNotes } from "@/hooks/useBuilderProductNotes";
 import { useBuilderSkinTypeTags } from "@/hooks/useBuilderSkinTypeTags";
 import {
@@ -46,7 +47,7 @@ function AddCategoryProductLink({
 }
 
 export default function Builder() {
-  const region = useSearchParams().get("region") === "US" ? "US" : "CA";
+  const region = useRegion();
   const currency = region === "US" ? "USD" : "CAD";
   const {
     routine,

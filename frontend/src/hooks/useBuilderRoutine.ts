@@ -1,7 +1,7 @@
+import { useRegion } from "@/components/RegionProvider";
 import { useState, useEffect, useCallback, useSyncExternalStore, useRef } from "react";
 import { Product, ProductCategory, type CatalogError } from "@/types/product";
 import { pickLowestPriceOffer } from "@/lib/products";
-import { useSearchParams } from "next/navigation";
 import { useBuilderDraftPersistence } from "@/hooks/useBuilderDraftPersistence";
 import {
   getCachedCatalogMerchantOffers,
@@ -113,7 +113,7 @@ function serializeRoutine(routine: RoutineSlot[]) {
 }
 
 export const useBuilderRoutine = () => {
-  const region = useSearchParams().get("region") === "US" ? "US" : "CA";
+  const region = useRegion();
   const isClient = useSyncExternalStore(emptySubscribe, () => true, () => false);
   const [routine, setRoutine] = useState<RoutineSlot[]>(createEmptyRoutine);
   const [isLoaded, setIsLoaded] = useState(false);

@@ -14,8 +14,7 @@ import {
 import { parsePageParam } from "@/lib/pagination";
 import type { CatalogError, Product } from "@/types/product";
 import { redirect } from "next/navigation";
-import { parseRegion, type Region } from "@/lib/region";
-import { cookies } from "next/headers";
+import { getRequestRegion } from "@/lib/region.server";
 
 export const dynamic = "force-dynamic";
 
@@ -42,11 +41,9 @@ export default async function ProductListPage({
   );
   const initialSearch = flatParams.search ?? "";
   const page = parsePageParam(rawParams.page, PRODUCT_CATALOG_PAGE_SIZE);
-  const cookieStore = await cookies();
-  const region: Region = parseRegion(flatParams.region ?? cookieStore.get("clearup-region")?.value);
+  const region = await getRequestRegion();
   const resultParams = productListFiltersToSearchParams(initialFilters, initialSearch);
   if (page > 1) resultParams.set("page", String(page));
-  resultParams.set("region", region);
   const resultQuery = resultParams.toString();
 
   let productsPage: { products: Product[]; total: number } = {

@@ -22,7 +22,7 @@ The controller validates catalog pagination through `lib/productPagination.ts` b
 - Product Repository (`ProductRepository.ts`): Executes CRUD operations for products. It also contains complex queries for category filtering and search functionality.
 - A Product's Merchant Repository (`ProductMerchantRepository.ts`): Handles database operations specific to merchant links, including updating prices and external vendor URLs for specific products.
 
-Product offers are region-classified as CA/CAD or US/USD. Historical rows stay unknown and are excluded from comparisons; no currency is inferred. Offer and refresh imports require `region,currency`, match by product, merchant, and region, and report duplicate matches as conflicts. Currency prefixes (`$`, `CA`, `CA$`, `CAD`, `US$`, `USD`) are validated against the row currency. The scraper sentinel `price=-1` is stored as null. `products.price` remains historical catalog data and is not used as a merchant-price fallback or overwritten from mixed-currency offers.
+Product offers are region-classified as CA/CAD or US/USD. Historical rows stay unknown and are excluded from comparisons; no currency is inferred. Product initialization defaults to CA/CAD when both market fields are omitted or blank; explicit overrides require a valid pair. Offer and refresh imports require `region,currency`, match by product, merchant, and region, and report duplicate matches as conflicts. Currency prefixes (`$`, `CA`, `CA$`, `CAD`, `US$`, `USD`) are validated against the row currency. The scraper sentinel `price=-1` is stored as null. `products.price` remains historical catalog data and is not used as a merchant-price fallback or overwritten from mixed-currency offers.
 
 ## Type Definitions
 

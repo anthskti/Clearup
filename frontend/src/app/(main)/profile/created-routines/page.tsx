@@ -1,5 +1,7 @@
 "use client";
 
+import { useRegion } from "@/components/RegionProvider";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -15,14 +17,13 @@ import { AuthSessionUnavailable } from "@/components/AuthSessionUnavailable";
 import { getSessionRetryAt, isTemporaryAuthError } from "@/lib/auth-retry";
 import { getMyRoutines } from "@/lib/routines";
 import type { RoutineWithProducts } from "@/types/routine";
-import { useSearchParams } from "next/navigation";
 import { getCatalogMerchantOffersByProductIds } from "@/lib/catalogMerchantOffers";
 import { pickLowestPriceOffer } from "@/lib/products";
 
 export default function CreatedRoutinesPage() {
   const { data: session, isPending, error: sessionError, refetch } = authClient.useSession();
   const router = useRouter();
-  const region = useSearchParams().get("region") === "US" ? "US" : "CA";
+  const region = useRegion();
   const userId = session?.user?.id;
   const [routines, setRoutines] = useState<RoutineWithProducts[]>([]);
   const [isLoadingRoutines, setIsLoadingRoutines] = useState(true);

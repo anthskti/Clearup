@@ -1,7 +1,8 @@
 "use client";
 
+import { useRegion } from "@/components/RegionProvider";
+
 import { useState } from "react";
-import { useSearchParams } from "next/navigation";
 import ProductImage from "@/components/ui/ProductImage";
 import dynamic from "next/dynamic";
 import { ChevronDown, ExternalLink, Check } from "lucide-react";
@@ -33,7 +34,7 @@ export default function ProductClient({
   product,
   merchantList,
 }: ProductClientProps) {
-  const region = useSearchParams().get("region") === "US" ? "US" : "CA";
+  const region = useRegion();
   const config =
     DETAIL_CONFIG[product.category] ?? DETAIL_CONFIG.default;
 

@@ -214,7 +214,7 @@ export function ImportsAdminClient() {
   };
 
   const requiredColumns = tab === "products"
-    ? "Required columns: name, brand, category, skinTypeSource."
+    ? "Required columns: name, brand, category, skinTypeSource. Product offers default to Canada/CAD; optional region and currency columns can override this."
     : tab === "offers"
       ? "Required columns: productId, brand, name, merchant, website, price, status, region, currency. Use CA/CAD or US/USD. Amazon.ca must use CA/CAD; Amazon.com must use US/USD."
       : "Required columns: brand, name, price, merchant, stock, region, currency. Use CA/CAD or US/USD.";

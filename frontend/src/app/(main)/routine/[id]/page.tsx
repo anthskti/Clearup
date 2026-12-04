@@ -1,3 +1,4 @@
+import { getRequestRegion } from "@/lib/region.server";
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import ProductImage from "@/components/ui/ProductImage";
@@ -21,7 +22,6 @@ import { Metadata } from "next";
 
 interface RoutineProps {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ region?: string | string[] }>;
 }
 
 const ROUTINE_SLOTS = [
@@ -59,7 +59,7 @@ export async function generateMetadata({
   return { title: "Routine | Clearup" };
 }
 
-export default async function ViewRoutine({ params, searchParams }: RoutineProps) {
+export default async function ViewRoutine({ params }: RoutineProps) {
   const { id } = await params;
   const routineData = await getRoutineWithProducts(id);
   const routineProducts = routineData?.products ?? [];
@@ -82,9 +82,7 @@ export default async function ViewRoutine({ params, searchParams }: RoutineProps
     routineProducts
       ?.map((rp) => rp.product?.id)
       .filter((id): id is number => typeof id === "number" && id > 0) ?? [];
-  const sp = await searchParams;
-  const requestedRegion = Array.isArray(sp.region) ? undefined : sp.region;
-  const region = requestedRegion === "US" ? "US" : "CA";
+  const region = await getRequestRegion();
   const currency = region === "US" ? "USD" : "CAD";
   const offersByProductId = await getMerchantOffersByProductIds(productIds, region);
 
@@ -170,7 +168,7 @@ export default async function ViewRoutine({ params, searchParams }: RoutineProps
               )}
             </div>
             <div className="mt-4 flex items-start gap-2 border-t border-zinc-100 pt-4">
-              <RoutineShareLink routineId={id} region={region} />
+              <RoutineShareLink routineId={id} />
               {canEditRoutine && <DeleteRoutineButton routineId={routineData.id} />}
             </div>
           </aside>

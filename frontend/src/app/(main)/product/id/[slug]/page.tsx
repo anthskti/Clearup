@@ -1,3 +1,4 @@
+import { getRequestRegion } from "@/lib/region.server";
 import React from "react";
 import { notFound } from "next/navigation";
 import { Product } from "@/types/product";
@@ -9,7 +10,6 @@ export const dynamic = "force-dynamic";
 
 interface ProductProps {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ region?: string | string[] }>;
 }
 
 export async function generateMetadata({
@@ -38,7 +38,7 @@ export async function generateMetadata({
   return { title: "Product | Clearup" };
 }
 
-export default async function ProductListPage({ params, searchParams }: ProductProps) {
+export default async function ProductListPage({ params }: ProductProps) {
   const { slug } = await params;
   const productId = parseInt(slug, 10);
   if (!Number.isFinite(productId) || productId <= 0) {
@@ -55,9 +55,8 @@ export default async function ProductListPage({ params, searchParams }: ProductP
     notFound();
   }
 
-  const sp = await searchParams;
-  const requestedRegion = Array.isArray(sp.region) ? undefined : sp.region;
-  const merchantList = await getMerchantsByProductId(String(productId), requestedRegion === "US" ? "US" : "CA");
+  const region = await getRequestRegion();
+  const merchantList = await getMerchantsByProductId(String(productId), region);
 
   return <ProductClient product={product} merchantList={merchantList} />;
 }

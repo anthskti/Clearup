@@ -237,7 +237,7 @@ function Header() {
             retryAt={getSessionRetryAt()}
             onRetrySession={refetchSession}
           />
-          <Suspense fallback={<span className="h-9 w-36" aria-hidden />}>
+          <Suspense fallback={<span className="size-11" aria-hidden />}>
             <RegionSelector />
           </Suspense>
           </div>

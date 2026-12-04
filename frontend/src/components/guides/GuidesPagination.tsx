@@ -5,14 +5,12 @@ export function buildGuidesHref(
   tags: string,
   minPrice: string,
   maxPrice: string,
-  region: "CA" | "US" = "CA",
 ): string {
   const params = new URLSearchParams();
   if (tags.trim()) params.set("tags", tags.trim());
   if (minPrice.trim()) params.set("minPrice", minPrice.trim());
   if (maxPrice.trim()) params.set("maxPrice", maxPrice.trim());
   if (page > 1) params.set("page", String(page));
-  params.set("region", region);
   const query = params.toString();
   return query ? `/routines?${query}` : "/routines";
 }
@@ -23,7 +21,6 @@ export default function GuidesPagination({
   tags,
   minPrice,
   maxPrice,
-  region = "CA",
   pending,
   onPage,
 }: {
@@ -32,7 +29,6 @@ export default function GuidesPagination({
   tags: string;
   minPrice: string;
   maxPrice: string;
-  region?: "CA" | "US";
   pending: boolean;
   onPage: (page: number) => void;
 }) {
@@ -44,7 +40,7 @@ export default function GuidesPagination({
       lastPage={lastPage}
       pending={pending}
       hrefForPage={(nextPage) =>
-        buildGuidesHref(nextPage, tags, minPrice, maxPrice, region)
+        buildGuidesHref(nextPage, tags, minPrice, maxPrice)
       }
       onPage={onPage}
       label="Guides pagination"

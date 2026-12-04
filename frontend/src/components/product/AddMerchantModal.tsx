@@ -1,5 +1,7 @@
 "use client";
 
+import { useRegion } from "@/components/RegionProvider";
+
 import React, { useEffect, useState } from "react";
 import { X, Check, Loader2 } from "lucide-react";
 import { getAllMerchants } from "@/lib/merchants";
@@ -7,7 +9,6 @@ import { addMerchantByProductId } from "@/lib/products";
 import { Merchant } from "@/types/merchant";
 import ProductImage from "@/components/ui/ProductImage";
 import { useRouter } from "next/navigation";
-import { useSearchParams } from "next/navigation";
 
 interface AddMerchantModalProps {
   isOpen: boolean;
@@ -21,7 +22,7 @@ export default function AddMerchantModal({
   productId,
 }: AddMerchantModalProps) {
   const router = useRouter();
-  const selectedRegion = useSearchParams().get("region") === "US" ? "US" : "CA";
+  const selectedRegion = useRegion();
 
   const [merchants, setMerchants] = useState<Merchant[]>([]);
   const [isLoading, setIsLoading] = useState(true);

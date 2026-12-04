@@ -1,4 +1,6 @@
 "use client";
+
+import { useRegion } from "@/components/RegionProvider";
 import { useEffect, useState } from "react";
 import ProductImage from "@/components/ui/ProductImage";
 import Link from "next/link";
@@ -22,7 +24,6 @@ import ProductCatalogPagination from "./ProductCatalogPagination";
 import MerchantOffersNotice from "./MerchantOffersNotice";
 import { ServiceNotice } from "@/components/ServiceNotice";
 import { getCatalogMerchantOffersByProductIds } from "@/lib/catalogMerchantOffers";
-import { useSearchParams } from "next/navigation";
 import { pickLowestPriceOffer } from "@/lib/products";
 import {
   type CatalogScope,
@@ -134,7 +135,7 @@ export default function ProductListClient({
   ]);
 
   const productKey = products.map((product) => product.id).join(",");
-  const region = useSearchParams().get("region") === "US" ? "US" : "CA";
+  const region = useRegion();
   const currentOfferFailure = offerFailure?.productKey === productKey ? offerFailure : null;
 
   useEffect(() => {
