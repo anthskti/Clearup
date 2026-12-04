@@ -35,7 +35,6 @@ export type RoutinePreviewCardProps = {
   estimatedTotalPrice?: number;
   missingPriceCount?: number;
   pricedProducts?: number;
-  currency?: "CAD" | "USD";
   showFeaturedStar?: boolean;
   buttonLabel?: string;
   className?: string;
@@ -50,7 +49,6 @@ export default function RoutinePreviewCard({
   estimatedTotalPrice,
   missingPriceCount = 0,
   pricedProducts,
-  currency = "CAD",
   showFeaturedStar = false,
   buttonLabel = "View routine",
   className,
@@ -100,7 +98,7 @@ export default function RoutinePreviewCard({
         <div
           className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-3 text-xs"
         >
-          {showPrice && <span className="text-zinc-500">{pricedProducts === 0 ? "Price unavailable" : <>{missingPriceCount > 0 ? "Partial" : "Estimated"} <span className="font-semibold text-zinc-800">{currency} ${estimatedTotalPrice.toFixed(0)}</span>{missingPriceCount > 0 && <span className="block">{missingPriceCount} price{missingPriceCount === 1 ? "" : "s"} missing</span>}</>}</span>}
+          {showPrice && <span className="text-zinc-500">{pricedProducts === 0 ? "-" : <>{missingPriceCount > 0 ? "Partial" : "Estimated"} <span className="font-semibold text-zinc-800">${estimatedTotalPrice.toFixed(0)}</span>{missingPriceCount > 0 && <span className="block">{missingPriceCount} price{missingPriceCount === 1 ? "" : "s"} missing</span>}</>}</span>}
           <span className="ml-auto inline-flex items-center gap-1 font-medium text-[#0e4a84]">{buttonLabel}<ArrowRight size={14} aria-hidden="true" /></span>
         </div>
       </Link>

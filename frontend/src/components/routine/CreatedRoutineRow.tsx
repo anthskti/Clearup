@@ -9,12 +9,10 @@ export default function CreatedRoutineRow({
   routine,
   total,
   missingPriceCount,
-  currency,
 }: {
   routine: RoutineWithProducts;
   total: number;
   missingPriceCount: number;
-  currency: "CAD" | "USD";
 }) {
   const previewUrls = previewUrlsFromRoutineProducts(routine);
   const productCount = routine.products?.length ?? 0;
@@ -69,7 +67,7 @@ export default function CreatedRoutineRow({
 
         <div className="col-start-2 row-span-2 row-start-1 text-right lg:col-start-auto lg:row-span-1 lg:row-start-auto">
           <p className="text-xs text-zinc-500">{missingPriceCount ? "Partial" : "Estimated"}</p>
-          <p className="mt-1 text-sm font-semibold text-zinc-800">{total > 0 ? `${currency} $${total.toFixed(0)}` : "Price unavailable"}</p>
+          <p className="mt-1 text-sm font-semibold text-zinc-800">{total > 0 ? `$${total.toFixed(0)}` : "-"}</p>
           {missingPriceCount > 0 && <p className="text-xs text-zinc-500">{missingPriceCount} missing</p>}
           <span className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-brand">
             View routine

@@ -21,6 +21,7 @@ import { SkinTypeTags } from "./SkinTypeTags";
 import ProductListFiltersSidebar from "./ProductListFiltersSidebar";
 import ProductFiltersSheet from "./ProductFiltersSheet";
 import ProductCatalogPagination from "./ProductCatalogPagination";
+import { Skeleton } from "@/components/ui/skeleton";
 import MerchantOffersNotice from "./MerchantOffersNotice";
 import { ServiceNotice } from "@/components/ServiceNotice";
 import { getCatalogMerchantOffersByProductIds } from "@/lib/catalogMerchantOffers";
@@ -301,14 +302,25 @@ export default function ProductListClient({
           </div>
         );
       }
-      case "price":
+      case "price": {
+        const price = offerPrices[product.id];
+        const failed = currentOfferFailure && !currentOfferFailure.isRetrying;
+        if (price === undefined && !failed) {
+          return (
+            <span role="status" aria-label="Loading price" className="block">
+              <Skeleton className="h-5 w-16" aria-hidden />
+            </span>
+          );
+        }
         return (
-          <span className="font-bold text-zinc-900 block">
-            {offerPrices[product.id] == null
-              ? "Price unavailable"
-              : `${region === "US" ? "US" : "CA"} $${offerPrices[product.id]!.toFixed(2)}`}
+          <span
+            className="block font-bold text-zinc-900"
+            aria-label={price == null ? (failed && price === undefined ? "Price could not be loaded" : "No price listed") : undefined}
+          >
+            {price == null ? "-" : `$${price.toFixed(2)}`}
           </span>
         );
+      }
       case "add":
         return (
           <AddToRoutineButton
@@ -538,7 +550,7 @@ export default function ProductListClient({
                 aria-label="Remove price filter"
                 className={activeFilterTagClassName}
               >
-                Price: {formatPriceRangeLabel([filters.minPrice, filters.maxPrice], PRODUCT_PRICE_SLIDER_MAX, region === "US" ? "US $" : "CA $")}
+                Price: {formatPriceRangeLabel([filters.minPrice, filters.maxPrice], PRODUCT_PRICE_SLIDER_MAX)}
                 <X size={14} className="xl:size-3" aria-hidden="true" />
               </button>
             )}

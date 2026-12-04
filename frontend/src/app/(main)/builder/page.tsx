@@ -1,6 +1,5 @@
 "use client";
 
-import { useRegion } from "@/components/RegionProvider";
 import Link from "next/link";
 import { useCallback, useMemo, useState, useTransition } from "react";
 import { Plus, ExternalLink, X } from "lucide-react";
@@ -47,8 +46,6 @@ function AddCategoryProductLink({
 }
 
 export default function Builder() {
-  const region = useRegion();
-  const currency = region === "US" ? "USD" : "CAD";
   const {
     routine,
     isLoaded: routineLoaded,
@@ -304,10 +301,10 @@ export default function Builder() {
                 {step.products.length > 0 && (
                   <span className="md:hidden font-bold text-zinc-900">
                     {step.products.some((product) => product.price != null)
-                      ? `${currency} $${step.products
+                      ? `$${step.products
                           .reduce((s, p) => s + (p.price ?? 0), 0)
                           .toFixed(2)}${step.products.some((product) => product.price == null) ? " partial" : ""}`
-                      : "Price unavailable"}
+                      : "-"}
                   </span>
                 )}
               </div>
@@ -386,7 +383,7 @@ export default function Builder() {
                       </div>
 
                       <div className="hidden md:block md:col-span-2 text-right text-lg font-bold text-zinc-900">
-                        {prod.price == null ? "Price unavailable" : `${currency} $${prod.price.toFixed(2)}`}
+                        {prod.price == null ? "-" : `$${prod.price.toFixed(2)}`}
                       </div>
                     </div>
                   ))}
@@ -451,7 +448,7 @@ export default function Builder() {
                 Estimated total
               </div>
               <div className="text-2xl font-extrabold text-black">
-                {hasPricedProduct ? `${currency} $${totalPrice.toFixed(2)}` : "Price unavailable"}
+                {hasPricedProduct ? `$${totalPrice.toFixed(2)}` : "-"}
               </div>
               {hasPricedProduct && pricedItemCount < totalItems && <p className="mt-1 text-xs text-zinc-500">Partial total · {totalItems - pricedItemCount} price{totalItems - pricedItemCount === 1 ? "" : "s"} missing</p>}
             </div>

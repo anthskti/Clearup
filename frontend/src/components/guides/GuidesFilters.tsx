@@ -1,7 +1,5 @@
 "use client";
 
-import { useRegion } from "@/components/RegionProvider";
-
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { LoaderCircle, SlidersHorizontal, X } from "lucide-react";
@@ -29,8 +27,6 @@ export default function GuidesFilters({ initialTags, initialTagsParam, initialMi
   loadError: string | null;
   children: ReactNode;
 }) {
-  const region = useRegion();
-  const currency = region === "US" ? "USD" : "CAD";
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const paginationIntent = useRef<{ fromPage: number } | null>(null);
@@ -119,17 +115,16 @@ export default function GuidesFilters({ initialTags, initialTagsParam, initialMi
           ))}
         </fieldset>
         <section className="border-t border-zinc-100 pt-4" aria-label="Estimated routine total">
-          <h2 className="mb-2 text-sm font-medium text-zinc-700">Routine total ({currency})</h2>
+          <h2 className="mb-2 text-sm font-medium text-zinc-700">Routine total</h2>
           <PriceRangeFilter
             idPrefix={`routines-${instance}`}
-            title={`Routine total (${currency})`}
+            title="Routine total"
             hideTitle
             size="compact"
             value={priceRange}
             onChange={setPriceRange}
             sliderMax={GUIDES_PRICE_SLIDER_MAX}
             step={5}
-            currencyPrefix={currency === "USD" ? "US $" : "CA $"}
           />
         </section>
       </div>
@@ -167,7 +162,7 @@ export default function GuidesFilters({ initialTags, initialTagsParam, initialMi
             aria-label="Remove routine total filter"
             className="inline-flex min-h-9 items-center gap-1 rounded-full bg-zinc-100 px-2.5 text-xs text-zinc-700 hover:bg-zinc-200 focus-visible:outline-2 focus-visible:outline-[#0e4a84] xl:min-h-8"
           >
-            {formatPriceRangeLabel(appliedPrice, GUIDES_PRICE_SLIDER_MAX, currency === "USD" ? "US $" : "CA $")} <X size={12} aria-hidden="true" />
+            {formatPriceRangeLabel(appliedPrice, GUIDES_PRICE_SLIDER_MAX)} <X size={12} aria-hidden="true" />
           </button>}
         </div>
       )}

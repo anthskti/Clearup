@@ -96,7 +96,6 @@ export default async function CommunityRoutinesPage({ searchParams }: Props) {
             <GuidesGrid
               items={routines}
               filtered={initialTags.length > 0 || !!minPriceParam || !!maxPriceParam}
-              region={region}
             />
           )}
         </GuidesFilters>

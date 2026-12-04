@@ -1,7 +1,5 @@
 "use client";
 
-import { useRegion } from "@/components/RegionProvider";
-
 import { useState } from "react";
 import {
   CATEGORY_CONFIG,
@@ -80,7 +78,6 @@ export default function ProductListFiltersSidebar({
   availableBrands,
   showPriceApply = true,
 }: ProductListFiltersSidebarProps) {
-  const currency = useRegion() === "US" ? "USD" : "CAD";
   const config =
     scope.type === "all"
       ? ALL_PRODUCTS_CONFIG
@@ -181,7 +178,7 @@ export default function ProductListFiltersSidebar({
         id="price"
         instanceId={instanceId}
         appearance={appearance}
-        title={appearance === "rail" ? `Price (${currency})` : "Price"}
+        title="Price"
         selectedCount={
           filters.minPrice > 0 || filters.maxPrice < PRODUCT_PRICE_SLIDER_MAX
             ? 1
@@ -192,14 +189,13 @@ export default function ProductListFiltersSidebar({
       >
         <PriceRangeFilter
           idPrefix={`${instanceId}-product-price`}
-          title={`Catalog price (${currency})`}
+          title="Catalog price"
           value={draftPriceRange}
           onChange={onDraftPriceChange}
           sliderMax={PRODUCT_PRICE_SLIDER_MAX}
           step={1}
           size="compact"
           hideTitle={appearance === "rail"}
-          currencyPrefix={currency === "USD" ? "US $" : "CA $"}
         />
         {showPriceApply && (
           <Button

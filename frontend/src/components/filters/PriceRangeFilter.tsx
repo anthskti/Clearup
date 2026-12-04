@@ -25,7 +25,7 @@ export default function PriceRangeFilter({
   step = 1,
   size = "default",
   hideTitle = false,
-  currencyPrefix = "CA $",
+  currencyPrefix = "$",
 }: PriceRangeFilterProps) {
   const isCompact = size === "compact";
 

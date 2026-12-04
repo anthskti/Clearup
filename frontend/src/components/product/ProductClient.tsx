@@ -199,7 +199,7 @@ export default function ProductClient({
 
             {merchantList.length === 0 ? (
               <p className="rounded-lg border border-zinc-200 bg-white p-4 text-sm text-zinc-600">
-                Price unavailable for {region === "US" ? "the United States" : "Canada"}. No verified offers for this country yet.
+                No retailers listed for {region === "US" ? "the United States" : "Canada"} yet.
               </p>
             ) : (
             <div className="overflow-hidden rounded-lg">
@@ -260,8 +260,8 @@ export default function ProductClient({
                         {merchant.stock === false
                           ? "Out of stock"
                           : merchant.price == null
-                            ? "Price unavailable"
-                            : `${region === "US" ? "US" : "CA"} $${merchant.price.toFixed(2)}`}
+                            ? "-"
+                            : `$${merchant.price.toFixed(2)}`}
                       </td>
                       <td className="px-1 py-4 text-right sm:px-4">
                         <a

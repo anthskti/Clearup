@@ -18,7 +18,6 @@ export default async function FeaturedRoutinesSection() {
       estimatedTotalPrice: f.estimatedTotalPrice ?? 0,
       pricedProducts: f.pricedProducts ?? 0,
       missingPriceCount: f.missingPriceCount ?? 0,
-      currency: region === "US" ? "USD" : "CAD",
     }));
   } catch {
     cards = [];

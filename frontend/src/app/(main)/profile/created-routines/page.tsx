@@ -192,7 +192,7 @@ export default function CreatedRoutinesPage() {
                 <div key={routine.id}>
                   {isListView && (
                     <div className="hidden md:block">
-                      <CreatedRoutineRow routine={routine} total={currentRegionalPrices[routine.id]?.total ?? 0} missingPriceCount={currentRegionalPrices[routine.id]?.missing ?? routine.products?.length ?? 0} currency={region === "US" ? "USD" : "CAD"} />
+                      <CreatedRoutineRow routine={routine} total={currentRegionalPrices[routine.id]?.total ?? 0} missingPriceCount={currentRegionalPrices[routine.id]?.missing ?? routine.products?.length ?? 0} />
                     </div>
                   )}
                   <RoutinePreviewCard
@@ -204,7 +204,6 @@ export default function CreatedRoutinesPage() {
                     estimatedTotalPrice={currentRegionalPrices[routine.id]?.total ?? 0}
                     pricedProducts={currentRegionalPrices[routine.id]?.priced ?? 0}
                     missingPriceCount={currentRegionalPrices[routine.id]?.missing ?? routine.products?.length ?? 0}
-                    currency={region === "US" ? "USD" : "CAD"}
                     className={isListView ? "md:hidden" : undefined}
                   />
                 </div>

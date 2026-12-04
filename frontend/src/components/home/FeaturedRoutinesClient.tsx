@@ -14,7 +14,6 @@ export type FeaturedRoutineCard = {
   estimatedTotalPrice: number;
   pricedProducts: number;
   missingPriceCount: number;
-  currency: "CAD" | "USD";
 };
 
 export default function FeaturedRoutinesClient({
@@ -79,7 +78,6 @@ export default function FeaturedRoutinesClient({
             estimatedTotalPrice={routine.estimatedTotalPrice}
             pricedProducts={routine.pricedProducts}
             missingPriceCount={routine.missingPriceCount}
-            currency={routine.currency}
             showFeaturedStar
           />
         ))}
