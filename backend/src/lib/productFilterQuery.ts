@@ -38,6 +38,7 @@ export interface ProductSearchFilters {
   attributeFilters?: Record<string, string[]>;
   minPrice?: number;
   maxPrice?: number;
+  region?: "CA" | "US";
 }
 
 function parsePriceParam(raw: unknown): number | undefined {
@@ -127,20 +128,17 @@ function appendPriceConditions(
   and: WhereOptions[],
   filters: ProductSearchFilters,
 ): void {
-  if (
-    filters.minPrice !== undefined &&
-    Number.isFinite(filters.minPrice) &&
-    filters.minPrice > 0
-  ) {
-    and.push({ price: { [Op.gte]: filters.minPrice } });
-  }
-  if (
-    filters.maxPrice !== undefined &&
-    Number.isFinite(filters.maxPrice) &&
-    filters.maxPrice >= 0
-  ) {
-    and.push({ price: { [Op.lte]: filters.maxPrice } });
-  }
+  if (filters.minPrice === undefined && filters.maxPrice === undefined) return;
+  const currency = filters.region === "US" ? "USD" : "CAD";
+  const bounds = [
+    filters.minPrice !== undefined && Number.isFinite(filters.minPrice) && filters.minPrice > 0
+      ? ` AND eligible.price >= ${filters.minPrice}` : "",
+    filters.maxPrice !== undefined && Number.isFinite(filters.maxPrice) && filters.maxPrice >= 0
+      ? ` AND eligible.price <= ${filters.maxPrice}` : "",
+  ].join("");
+  const region = filters.region === "US" ? "US" : "CA";
+  and.push(sequelize.literal(`EXISTS (SELECT 1 FROM product_merchants eligible WHERE eligible."productId" = "Product".id AND eligible.region = '${region}' AND eligible.currency = '${currency}' AND eligible.price IS NOT NULL AND eligible.price = (SELECT MIN(best.price) FROM product_merchants best WHERE best."productId" = eligible."productId" AND best.region = '${region}' AND best.currency = '${currency}' AND best.price IS NOT NULL)${bounds})`));
+  return;
 }
 
 function appendTextSearchCondition(

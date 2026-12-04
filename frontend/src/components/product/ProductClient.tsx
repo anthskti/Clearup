@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import ProductImage from "@/components/ui/ProductImage";
 import dynamic from "next/dynamic";
 import { ChevronDown, ExternalLink, Check } from "lucide-react";
@@ -32,6 +33,7 @@ export default function ProductClient({
   product,
   merchantList,
 }: ProductClientProps) {
+  const region = useSearchParams().get("region") === "US" ? "US" : "CA";
   const config =
     DETAIL_CONFIG[product.category] ?? DETAIL_CONFIG.default;
 
@@ -196,7 +198,7 @@ export default function ProductClient({
 
             {merchantList.length === 0 ? (
               <p className="rounded-lg border border-zinc-200 bg-white p-4 text-sm text-zinc-600">
-                No store offers are available for this product yet.
+                Price unavailable for {region === "US" ? "the United States" : "Canada"}. No verified offers for this country yet.
               </p>
             ) : (
             <div className="overflow-hidden rounded-lg">
@@ -258,7 +260,7 @@ export default function ProductClient({
                           ? "Out of stock"
                           : merchant.price == null
                             ? "Price unavailable"
-                            : `CA $${merchant.price.toFixed(2)}`}
+                            : `${region === "US" ? "US" : "CA"} $${merchant.price.toFixed(2)}`}
                       </td>
                       <td className="px-1 py-4 text-right sm:px-4">
                         <a

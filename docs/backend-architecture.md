@@ -128,6 +128,8 @@ erDiagram
         int     id          PK
         int     productId   FK
         int     merchantId  FK
+        string  region      "CA | US; NULL means unknown historical offer"
+        string  currency    "CAD | USD; NULL means unknown historical offer"
         string  website     "buy link"
         float   price       "merchant-specific price; nullable when unavailable"
         boolean stock

@@ -9,6 +9,7 @@ export const dynamic = "force-dynamic";
 
 interface ProductProps {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ region?: string | string[] }>;
 }
 
 export async function generateMetadata({
@@ -37,7 +38,7 @@ export async function generateMetadata({
   return { title: "Product | Clearup" };
 }
 
-export default async function ProductListPage({ params }: ProductProps) {
+export default async function ProductListPage({ params, searchParams }: ProductProps) {
   const { slug } = await params;
   const productId = parseInt(slug, 10);
   if (!Number.isFinite(productId) || productId <= 0) {
@@ -54,7 +55,9 @@ export default async function ProductListPage({ params }: ProductProps) {
     notFound();
   }
 
-  const merchantList = await getMerchantsByProductId(String(productId));
+  const sp = await searchParams;
+  const requestedRegion = Array.isArray(sp.region) ? undefined : sp.region;
+  const merchantList = await getMerchantsByProductId(String(productId), requestedRegion === "US" ? "US" : "CA");
 
   return <ProductClient product={product} merchantList={merchantList} />;
 }

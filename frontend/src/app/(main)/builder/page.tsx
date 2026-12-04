@@ -9,6 +9,7 @@ import { authClient } from "@/lib/auth-client";
 import { getSessionRetryAt, isTemporaryAuthError } from "@/lib/auth-retry";
 import { AuthSessionUnavailable } from "@/components/AuthSessionUnavailable";
 import { useBuilderRoutine } from "@/hooks/useBuilderRoutine";
+import { useSearchParams } from "next/navigation";
 import { useBuilderProductNotes } from "@/hooks/useBuilderProductNotes";
 import { useBuilderSkinTypeTags } from "@/hooks/useBuilderSkinTypeTags";
 import {
@@ -45,6 +46,8 @@ function AddCategoryProductLink({
 }
 
 export default function Builder() {
+  const region = useSearchParams().get("region") === "US" ? "US" : "CA";
+  const currency = region === "US" ? "USD" : "CAD";
   const {
     routine,
     isLoaded: routineLoaded,
@@ -189,6 +192,7 @@ export default function Builder() {
   const hasPricedProduct = routine.some((step) =>
     step.products.some((product) => product.price != null),
   );
+  const pricedItemCount = routine.reduce((count, step) => count + step.products.filter((product) => product.price != null).length, 0);
   const totalItems = routine.reduce(
     (acc, step) => acc + step.products.length,
     0,
@@ -299,10 +303,10 @@ export default function Builder() {
                 {step.products.length > 0 && (
                   <span className="md:hidden font-bold text-zinc-900">
                     {step.products.some((product) => product.price != null)
-                      ? `$${step.products
+                      ? `${currency} $${step.products
                           .reduce((s, p) => s + (p.price ?? 0), 0)
-                          .toFixed(2)}`
-                      : "-"}
+                          .toFixed(2)}${step.products.some((product) => product.price == null) ? " partial" : ""}`
+                      : "Price unavailable"}
                   </span>
                 )}
               </div>
@@ -381,7 +385,7 @@ export default function Builder() {
                       </div>
 
                       <div className="hidden md:block md:col-span-2 text-right text-lg font-bold text-zinc-900">
-                        {prod.price == null ? "-" : `$${prod.price.toFixed(2)}`}
+                        {prod.price == null ? "Price unavailable" : `${currency} $${prod.price.toFixed(2)}`}
                       </div>
                     </div>
                   ))}
@@ -446,8 +450,9 @@ export default function Builder() {
                 Estimated total
               </div>
               <div className="text-2xl font-extrabold text-black">
-                {hasPricedProduct ? `CA $${totalPrice.toFixed(2)}` : "-"}
+                {hasPricedProduct ? `${currency} $${totalPrice.toFixed(2)}` : "Price unavailable"}
               </div>
+              {hasPricedProduct && pricedItemCount < totalItems && <p className="mt-1 text-xs text-zinc-500">Partial total · {totalItems - pricedItemCount} price{totalItems - pricedItemCount === 1 ? "" : "s"} missing</p>}
             </div>
             <div className="flex gap-3">
               <span className="hidden sm:flex items-center text-sm font-medium text-zinc-500 mr-2">

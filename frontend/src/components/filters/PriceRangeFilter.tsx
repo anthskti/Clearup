@@ -13,6 +13,7 @@ interface PriceRangeFilterProps {
   step?: number;
   size?: "default" | "compact";  // compact: fits narrow sidebars; default; matches regular filter card.
   hideTitle?: boolean;
+  currencyPrefix?: string;
 }
 
 export default function PriceRangeFilter({
@@ -24,6 +25,7 @@ export default function PriceRangeFilter({
   step = 1,
   size = "default",
   hideTitle = false,
+  currencyPrefix = "CA $",
 }: PriceRangeFilterProps) {
   const isCompact = size === "compact";
 
@@ -39,7 +41,7 @@ export default function PriceRangeFilter({
         {title}
       </h2>
       <p className="mb-3 text-sm font-semibold text-zinc-800">
-        {formatPriceRangeLabel(value, sliderMax)}
+        {formatPriceRangeLabel(value, sliderMax, currencyPrefix)}
       </p>
       <Slider
         value={value}

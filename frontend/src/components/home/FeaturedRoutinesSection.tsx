@@ -2,11 +2,13 @@ import { getPublicFeaturedRoutines } from "@/lib/routines";
 import FeaturedRoutinesClient, {
   type FeaturedRoutineCard,
 } from "./FeaturedRoutinesClient";
+import { getRequestRegion } from "@/lib/region.server";
 
 export default async function FeaturedRoutinesSection() {
   let cards: FeaturedRoutineCard[] = [];
   try {
-    const featured = await getPublicFeaturedRoutines();
+    const region = await getRequestRegion();
+    const featured = await getPublicFeaturedRoutines(region);
     cards = featured.map((f) => ({
       routineId: f.routineId,
       name: f.name,
@@ -14,6 +16,9 @@ export default async function FeaturedRoutinesSection() {
       skinTypeTags: f.skinTypeTags ?? [],
       previewImageUrls: f.previewImageUrls ?? [],
       estimatedTotalPrice: f.estimatedTotalPrice ?? 0,
+      pricedProducts: f.pricedProducts ?? 0,
+      missingPriceCount: f.missingPriceCount ?? 0,
+      currency: region === "US" ? "USD" : "CAD",
     }));
   } catch {
     cards = [];

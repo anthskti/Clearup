@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { GuideRoutine } from "@/types/routine";
 import RoutinePreviewCard from "./RoutinePreviewCard";
 
-export default function GuidesGrid({ items, filtered = false }: { items: GuideRoutine[]; filtered?: boolean }) {
+export default function GuidesGrid({ items, filtered = false, region = "CA" }: { items: GuideRoutine[]; filtered?: boolean; region?: "CA" | "US" }) {
   if (!items.length) {
     return (
       <div
@@ -28,6 +28,9 @@ export default function GuidesGrid({ items, filtered = false }: { items: GuideRo
           skinTypeTags={routine.skinTypeTags}
           previewImageUrls={routine.previewImageUrls}
           estimatedTotalPrice={routine.estimatedTotalPrice}
+          missingPriceCount={routine.missingPriceCount}
+          pricedProducts={routine.pricedProducts}
+          currency={region === "US" ? "USD" : "CAD"}
         />
       ))}
     </div>

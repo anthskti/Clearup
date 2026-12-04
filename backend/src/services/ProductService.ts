@@ -214,6 +214,7 @@ export class ProductService {
   // GET all merchants for a product
   async getMerchantsByProductId(
     productId: number,
+    region: string = "CA",
   ): Promise<ProductMerchantWithDetails[]> {
     // Check if product exists first?
     const product = await this.productRepository.findById(productId.toString());
@@ -221,7 +222,7 @@ export class ProductService {
       return [];
     }
 
-    return this.productMerchantRepository.findByProductId(productId);
+    return this.productMerchantRepository.findByProductIdAndRegion(productId, region);
   }
 
   // GET current offers per product for routine/builder views
@@ -229,6 +230,7 @@ export class ProductService {
   // Keys every requested id (empty array when no rows).
   async getMerchantsGroupedByProductId(
     productIds: number[],
+    region: string = "CA",
   ): Promise<Record<string, ProductMerchantWithDetails[]>> {
     const unique = [...new Set(productIds)].filter(
       (id) => Number.isFinite(id) && id > 0,
@@ -241,7 +243,7 @@ export class ProductService {
       return out;
     }
     const rows =
-      await this.productMerchantRepository.findByProductIds(unique);
+      await this.productMerchantRepository.findByProductIds(unique, region);
     for (const row of rows) {
       const key = String(row.productId);
       if (!out[key]) out[key] = [];
@@ -263,7 +265,6 @@ export class ProductService {
       productId: productId,
       ...merchantData,
     });
-    await this.syncProductPriceFromLowestOffer(productId);
     return createdMerchant;
   }
 
@@ -276,9 +277,6 @@ export class ProductService {
       productMerchantId,
       updates,
     );
-    if (updatedMerchant) {
-      await this.syncProductPriceFromLowestOffer(updatedMerchant.productId);
-    }
     return updatedMerchant;
   }
 
@@ -290,19 +288,7 @@ export class ProductService {
       return false;
     }
 
-    const productId = Number(existingMerchant.productId);
     const deleted = await this.productMerchantRepository.delete(productMerchantId);
-    if (deleted) {
-      await this.syncProductPriceFromLowestOffer(productId);
-    }
     return deleted;
-  }
-
-  private async syncProductPriceFromLowestOffer(productId: number): Promise<void> {
-    const lowestPrice =
-      await this.productMerchantRepository.getLowestPriceByProductId(productId);
-    if (lowestPrice != null) {
-      await this.productRepository.updatePrice(productId, lowestPrice);
-    }
   }
 }

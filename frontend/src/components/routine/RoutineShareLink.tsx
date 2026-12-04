@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Copy, Check, ExternalLink } from "lucide-react";
 
 
-export default function RoutineShareLink({ routineId }: { routineId: string }) {
+export default function RoutineShareLink({ routineId, region = "CA" }: { routineId: string; region?: "CA" | "US" }) {
   const [status, setStatus] = useState("");
 
   async function copyLink() {
@@ -12,7 +12,7 @@ export default function RoutineShareLink({ routineId }: { routineId: string }) {
       ? window.location.origin
       : "https://clearup.skin";
     try {
-      await navigator.clipboard.writeText(`${origin}/routine/${routineId}`);
+      await navigator.clipboard.writeText(`${origin}/routine/${routineId}?region=${region}`);
       setStatus("Link copied");
     } catch {
       setStatus("Couldn't copy the link. Copy it from your browser's address bar.");
@@ -28,7 +28,7 @@ export default function RoutineShareLink({ routineId }: { routineId: string }) {
         <input
           aria-label="Routine share link"
           readOnly
-          value={`clearup.skin/routine/${routineId}`}
+          value={`clearup.skin/routine/${routineId}?region=${region}`}
           onFocus={(event) => event.target.select()}
           className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm text-zinc-600 focus-visible:outline-2 focus-visible:outline-[#0e4a84]"
         />

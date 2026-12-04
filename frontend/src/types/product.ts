@@ -80,4 +80,5 @@ export interface CatalogError {
 export interface ProductCatalogFetchOptions {
   search?: string;
   filters?: ProductListFilters;
+  region?: "CA" | "US";
 }

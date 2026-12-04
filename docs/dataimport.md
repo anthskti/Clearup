@@ -14,6 +14,8 @@ A separate datascraper produces CSV files. Review those files before uploading t
 
 See [catalog import formats](features/product-catalog-and-merchants.md#admin-import) for columns, price rules, and matching behavior.
 
+Offer records carry an explicit market: `region=CA,currency=CAD` or `region=US,currency=USD`. Add Merchant Offers and Refresh Prices require both columns; product initialization needs them when a row creates an offer. Currency prefixes are checked against the row currency. Existing rows remain unclassified until reviewed because their original market cannot be safely inferred.
+
 ## Accept, process, report
 
 ```mermaid

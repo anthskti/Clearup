@@ -12,6 +12,8 @@ export interface ProductMerchant {
   id: number;
   productId: number;
   merchantId: number;
+  region: string | null;
+  currency: string | null;
   website: string;
   price: number | null;
   stock: boolean;
@@ -21,11 +23,11 @@ export interface ProductMerchant {
 
 export type ProductMerchantWriteFields = Pick<
   ProductMerchant,
-  "productId" | "merchantId" | "website" | "price" | "stock" | "shipping"
+  "productId" | "merchantId" | "region" | "currency" | "website" | "price" | "stock" | "shipping"
 >;
 export type CreateProductMerchantInput = ProductMerchantWriteFields;
 export type UpdateProductMerchantInput = Partial<
-  Pick<ProductMerchant, "website" | "price" | "stock" | "shipping">
+  Pick<ProductMerchant, "website" | "price" | "stock" | "shipping" | "region" | "currency">
 >;
 
 export type ProductMerchantWithDetails = ProductMerchant & {

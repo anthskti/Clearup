@@ -15,6 +15,8 @@ function asCandidate(routine: FeaturedRoutine): FeaturedRoutineCandidate {
     skinTypeTags: routine.skinTypeTags ?? [],
     previewImageUrls: routine.previewImageUrls ?? [],
     estimatedTotalPrice: routine.estimatedTotalPrice ?? 0,
+    pricedProducts: routine.pricedProducts ?? 0,
+    missingPriceCount: routine.missingPriceCount ?? 0,
   };
 }
 
@@ -38,9 +40,11 @@ function parseRoutineId(input: string): number | null {
 export function ContentGuidesClient({
   initialFeatured,
   featuredLimit,
+  region,
 }: {
   initialFeatured: FeaturedRoutine[];
   featuredLimit: number;
+  region: "CA" | "US";
 }) {
   const initialDraft = useMemo(() => initialFeatured.map(asCandidate), [initialFeatured]);
   const [draft, setDraft] = useState(initialDraft);
@@ -82,7 +86,7 @@ export function ContentGuidesClient({
     }
     setSearching(true);
     try {
-      const result = await getFeaturedRoutineCandidate(routineId);
+      const result = await getFeaturedRoutineCandidate(routineId, region);
       if (requestId === lookupRequest.current) setCandidate(result);
     } catch (cause: unknown) {
       if (requestId === lookupRequest.current) {
@@ -155,7 +159,7 @@ export function ContentGuidesClient({
         {lookupError && <p role="alert" className="mt-2 text-sm text-red-700">{lookupError}</p>}
         {candidate && (
           <div className="mt-4 max-w-sm">
-            <RoutinePreviewCard {...candidate} buttonLabel="Routine preview" showFeaturedStar />
+            <RoutinePreviewCard {...candidate} currency={region === "US" ? "USD" : "CAD"} buttonLabel="Routine preview" showFeaturedStar />
             <button type="button" onClick={addCandidate} disabled={draft.length >= featuredLimit || saving}
               className="mt-3 min-h-11 w-full rounded-lg border border-[#0e4b84] px-4 text-sm font-medium text-[#0e4b84] hover:bg-blue-50 disabled:opacity-50">
               {draft.length >= featuredLimit ? "Featured list is full" : "Add to featured draft"}
@@ -176,7 +180,7 @@ export function ContentGuidesClient({
             {draft.map((routine, index) => (
               <li key={routine.routineId} className="min-w-0 rounded-xl border border-zinc-200 bg-white p-3 shadow-sm">
                 <p className="mb-2 text-xs font-medium uppercase tracking-wide text-zinc-500">Position {index + 1}</p>
-                <RoutinePreviewCard {...routine} className="h-auto" showFeaturedStar />
+                <RoutinePreviewCard {...routine} currency={region === "US" ? "USD" : "CAD"} className="h-auto" showFeaturedStar />
                 <div className="mt-3 grid grid-cols-2 gap-2">
                   <button type="button" onClick={() => move(index, -1)} disabled={saving || index === 0}
                     className="min-h-11 rounded-lg border border-zinc-200 px-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-40">Move earlier</button>

@@ -21,6 +21,7 @@ import { Metadata } from "next";
 
 interface RoutineProps {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ region?: string | string[] }>;
 }
 
 const ROUTINE_SLOTS = [
@@ -58,7 +59,7 @@ export async function generateMetadata({
   return { title: "Routine | Clearup" };
 }
 
-export default async function ViewRoutine({ params }: RoutineProps) {
+export default async function ViewRoutine({ params, searchParams }: RoutineProps) {
   const { id } = await params;
   const routineData = await getRoutineWithProducts(id);
   const routineProducts = routineData?.products ?? [];
@@ -81,7 +82,11 @@ export default async function ViewRoutine({ params }: RoutineProps) {
     routineProducts
       ?.map((rp) => rp.product?.id)
       .filter((id): id is number => typeof id === "number" && id > 0) ?? [];
-  const offersByProductId = await getMerchantOffersByProductIds(productIds);
+  const sp = await searchParams;
+  const requestedRegion = Array.isArray(sp.region) ? undefined : sp.region;
+  const region = requestedRegion === "US" ? "US" : "CA";
+  const currency = region === "US" ? "USD" : "CAD";
+  const offersByProductId = await getMerchantOffersByProductIds(productIds, region);
 
   const canEditRoutine =
     effectiveUser?.id === routineData.userId || effectiveUser?.role === "admin";
@@ -119,6 +124,8 @@ export default async function ViewRoutine({ params }: RoutineProps) {
     (acc, step) => acc + step.products.length,
     0,
   );
+  const pricedItems = finalRoutine.flatMap((step) => step.products).filter((product) => getDisplayPrice(product.id) !== null).length;
+  const missingPriceCount = totalItems - pricedItems;
   const authorName = routineData.author?.name || "ClearUp User";
 
   return (
@@ -152,8 +159,8 @@ export default async function ViewRoutine({ params }: RoutineProps) {
             <div className="flex flex-col items-start gap-4 sm:flex-row sm:flex-wrap sm:justify-between">
               <div>
                 <h2 className="text-sm font-medium text-zinc-500">Total price</h2>
-                <p className="mt-2 text-2xl font-semibold tracking-tight text-zinc-900">{totalPrice === null ? "Price unavailable" : `CA $${totalPrice.toFixed(2)}`}</p>
-                <p className="mt-1 text-xs text-zinc-500">{totalItems} products</p>
+                <p className="mt-2 text-2xl font-semibold tracking-tight text-zinc-900">{totalPrice === null ? "Price unavailable" : `${currency} $${totalPrice.toFixed(2)}`}</p>
+                <p className="mt-1 text-xs text-zinc-500">{totalItems} products{missingPriceCount > 0 ? ` · partial, ${missingPriceCount} missing price${missingPriceCount === 1 ? "" : "s"}` : " · all products priced"}</p>
               </div>
               {routineData.skinTypeTags.length > 0 && (
                 <div className="max-w-32">
@@ -163,7 +170,7 @@ export default async function ViewRoutine({ params }: RoutineProps) {
               )}
             </div>
             <div className="mt-4 flex items-start gap-2 border-t border-zinc-100 pt-4">
-              <RoutineShareLink routineId={id} />
+              <RoutineShareLink routineId={id} region={region} />
               {canEditRoutine && <DeleteRoutineButton routineId={routineData.id} />}
             </div>
           </aside>
@@ -172,7 +179,7 @@ export default async function ViewRoutine({ params }: RoutineProps) {
         <section aria-labelledby="routine-products-title">
           <div className="mb-4 flex items-baseline justify-between gap-3">
             <h2 id="routine-products-title" className="text-xl font-semibold text-zinc-900">The products</h2>
-            <span className="text-xs text-zinc-500">Prices in CAD</span>
+            <span className="text-xs text-zinc-500">Prices in {currency}</span>
           </div>
         {/* Table header */}
         <div className="hidden md:grid grid-cols-12 gap-4 text-zinc-600 font-semibold text-sm border-b border-zinc-200 px-2 pb-2 mb-2">
@@ -210,7 +217,7 @@ export default async function ViewRoutine({ params }: RoutineProps) {
                 {/* Mobile Price Display, top corner */}
                 {step.products.length > 0 && (
                   <span className="md:hidden font-bold text-zinc-900">
-                    {stepPrice === null ? "-" : `CA $${stepPrice.toFixed(2)}`}
+                    {stepPrice === null ? "-" : `${currency} $${stepPrice.toFixed(2)}${step.products.some((product) => getDisplayPrice(product.id) === null) ? " partial" : ""}`}
                   </span>
                 )}
               </div>
@@ -254,7 +261,7 @@ export default async function ViewRoutine({ params }: RoutineProps) {
                             <span className="font-semibold text-zinc-900">{prod.name}</span>
                           </Link>
                           <div className="mt-2 flex flex-wrap items-center gap-2 md:hidden">
-                            {displayPrice !== null && <span className="text-sm font-medium text-zinc-700">CA ${displayPrice.toFixed(2)}</span>}
+                            <span className="text-sm font-medium text-zinc-700">{displayPrice === null ? "Price unavailable" : `${currency} $${displayPrice.toFixed(2)}`}</span>
                             <span className="text-xs text-zinc-500">via</span>
                             {merchantHref ? (
                               <a
@@ -294,8 +301,8 @@ export default async function ViewRoutine({ params }: RoutineProps) {
 
                       <div className="hidden md:block md:col-span-2 text-right text-lg font-bold text-zinc-900">
                         {displayPrice === null
-                          ? "-"
-                          : `$${displayPrice.toFixed(2)}`}
+                          ? "Price unavailable"
+                          : `${currency} $${displayPrice.toFixed(2)}`}
                       </div>
 
                       <div className="hidden md:flex md:col-span-1 items-center justify-end">

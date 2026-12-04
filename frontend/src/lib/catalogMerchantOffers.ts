@@ -2,6 +2,7 @@
 
 import type { ProductMerchantWithDetails } from "@/types/merchant";
 import type { CatalogError } from "@/types/product";
+import { DEFAULT_REGION, type Region } from "@/lib/region";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5050";
 const BATCH_SIZE = 40;
@@ -16,7 +17,7 @@ type FetchResult = {
   error: CatalogError | null;
 };
 
-const successfulOffers = new Map<number, CachedOffers>();
+const successfulOffers = new Map<string, CachedOffers>();
 let cooldownUntil = 0;
 
 function browserOnly(): void {
@@ -31,11 +32,13 @@ function throwIfAborted(signal?: AbortSignal): void {
 
 export function getCachedCatalogMerchantOffers(
   productId: number,
+  region: Region = DEFAULT_REGION,
 ): ProductMerchantWithDetails[] | undefined {
   browserOnly();
-  const cached = successfulOffers.get(productId);
+  const key = `${region}:${productId}`;
+  const cached = successfulOffers.get(key);
   if (!cached || cached.expiresAt <= Date.now()) {
-    successfulOffers.delete(productId);
+    successfulOffers.delete(key);
     return undefined;
   }
   return cached.offers;
@@ -94,9 +97,10 @@ function isOffer(value: unknown): value is ProductMerchantWithDetails {
   return true;
 }
 
-function storeOffers(id: number, offers: ProductMerchantWithDetails[]): void {
-  successfulOffers.delete(id);
-  successfulOffers.set(id, { offers, expiresAt: Date.now() + CACHE_TTL_MS });
+function storeOffers(id: number, offers: ProductMerchantWithDetails[], region: Region): void {
+  const key = `${region}:${id}`;
+  successfulOffers.delete(key);
+  successfulOffers.set(key, { offers, expiresAt: Date.now() + CACHE_TTL_MS });
   while (successfulOffers.size > MAX_CACHED_PRODUCTS) {
     const oldest = successfulOffers.keys().next().value;
     if (oldest === undefined) break;
@@ -107,6 +111,7 @@ function storeOffers(id: number, offers: ProductMerchantWithDetails[]): void {
 export async function getCatalogMerchantOffersByProductIds(
   productIds: number[],
   options?: FetchOptions,
+  region: Region = DEFAULT_REGION,
 ): Promise<FetchResult> {
   browserOnly();
   const signal = options?.signal;
@@ -118,7 +123,7 @@ export async function getCatalogMerchantOffersByProductIds(
   const offers: Record<number, ProductMerchantWithDetails[]> = {};
   const unresolved: number[] = [];
   for (const id of ids) {
-    const cached = getCachedCatalogMerchantOffers(id);
+    const cached = getCachedCatalogMerchantOffers(id, region);
     if (cached !== undefined) offers[id] = cached;
     else unresolved.push(id);
   }
@@ -136,7 +141,7 @@ export async function getCatalogMerchantOffersByProductIds(
     let res: Response;
     try {
       res = await fetch(
-        `${API_URL}/api/products/merchants/batch?ids=${encodeURIComponent(batch.join(","))}`,
+        `${API_URL}/api/products/merchants/batch?ids=${encodeURIComponent(batch.join(","))}&region=${region}`,
         { cache: "no-store", signal },
       );
     } catch {
@@ -178,7 +183,7 @@ export async function getCatalogMerchantOffersByProductIds(
     throwIfAborted(signal);
     for (const [id, productOffers] of validated) {
       offers[id] = productOffers;
-      storeOffers(id, productOffers);
+      storeOffers(id, productOffers, region);
     }
     if (malformed) {
       error = { status: null, requestId: res.headers.get("x-request-id"), retryAt: null };

@@ -40,6 +40,14 @@ export class ProductImportService {
     this.routineProductRepository = new RoutineProductRepository();
   }
 
+  private parseOfferRegion(row: Record<string, string>): { region: "CA" | "US"; currency: "CAD" | "USD" } | undefined {
+    const region = row.region?.trim().toUpperCase();
+    const currency = row.currency?.trim().toUpperCase();
+    if (region === "CA" && currency === "CAD") return { region, currency };
+    if (region === "US" && currency === "USD") return { region, currency };
+    return undefined;
+  }
+
   // POST batch import from datascraper CSV:
   // name, brand, category, labels, skinType, country, capacity, price, instructions,
   // ingredients, imageUrls, averageRating, url, merchant, status
@@ -151,7 +159,7 @@ export class ProductImportService {
         const imageUrls = parseImageUrls(row.imageurls);
         const averageRating = Number(row.averagerating || 0);
         const storeUrl = row.url?.trim() || "";
-        const merchantName = parseMerchantName(row.merchant);
+        const merchantName = this.normalizeAmazonMerchant(parseMerchantName(row.merchant)) ?? "";
 
         processed += 1;
 
@@ -206,6 +214,13 @@ export class ProductImportService {
 
           if (storeUrl && (price > 0 || parsedPrice === -1)) {
             rowStage = "merchant_offer";
+            const offerRegion = this.parseOfferRegion(row);
+            const validatedOfferPrice = offerRegion ? parseOfferPrice(row.price, offerRegion.currency) : undefined;
+            const rawStore = row.merchant?.trim().toLowerCase();
+            if (!offerRegion || (rawStore === "amazon.ca" && offerRegion.region !== "CA") || (rawStore === "amazon.com" && offerRegion.region !== "US") || this.amazonDomainMismatch(storeUrl, offerRegion) || (parsedPrice !== 0 && validatedOfferPrice !== (parsedPrice === -1 ? null : price))) {
+              errors.push({ row: rowNumber, code: "MISSING_OFFER_REGION", message: "Product saved, but its offer needs region=CA,currency=CAD or region=US,currency=USD.", outcome: "partial_success", stage: "merchant_offer" });
+              continue;
+            }
             const merchant = await this.merchantRepository.findModelByName(merchantName);
             if (!merchant) {
               errors.push({
@@ -217,12 +232,12 @@ export class ProductImportService {
               await this.productMerchantRepository.upsertImportedOffer({
                 productId,
                 merchantId: Number(merchant.getDataValue("id")),
+                ...offerRegion,
                 website: storeUrl,
                 price: parsedPrice === -1 ? null : price,
                 preserveExistingPrice: true,
               });
               rowStage = "price_sync";
-              await this.syncProductPriceFromLowestOffer(productId);
             }
           }
         } catch (error: unknown) {
@@ -246,7 +261,7 @@ export class ProductImportService {
     }
 
     return {
-      ok: failed === 0 && skipped === 0 && warnings === 0,
+      ok: failed === 0 && skipped === 0 && warnings === 0 && partialSuccess === 0,
       importType: "products",
       message: "CSV product import completed",
       totals: {
@@ -276,7 +291,7 @@ export class ProductImportService {
     const invalidHeaders = invalidCsvHeaders(
       document.headers,
       rows.length,
-      ["productid", "brand", "name", "merchant", "website", "price", "status"],
+      ["productid", "brand", "name", "merchant", "website", "price", "status", "region", "currency"],
       "offers",
       startedAt,
     );
@@ -311,16 +326,21 @@ export class ProductImportService {
           continue;
         }
 
-        const incomingPrice = parseOfferPrice(row.price);
+        const offerRegion = this.parseOfferRegion(row);
+        const incomingPrice = parseOfferPrice(row.price, offerRegion?.currency);
         const merchantName = rawMerchantName?.trim().toLowerCase() === "amazon.ca"
           ? "Amazon"
-          : rawMerchantName;
+          : rawMerchantName?.trim().toLowerCase() === "amazon.com" ? "Amazon" : rawMerchantName;
         const parsedStock = parseOfferStock(row.stock);
         const productId = Number(row.productid);
 
         if (
           !productName || !brand || !merchantName || !row.website?.trim() ||
           !Number.isInteger(productId) || productId <= 0 ||
+          !offerRegion ||
+          (rawMerchantName?.trim().toLowerCase() === "amazon.ca" && offerRegion.region !== "CA") ||
+          (rawMerchantName?.trim().toLowerCase() === "amazon.com" && offerRegion.region !== "US") ||
+          (this.amazonDomainMismatch(row.website, offerRegion) ) ||
           incomingPrice === undefined ||
           (Boolean(row.stock?.trim()) && parsedStock === undefined)
         ) {
@@ -330,6 +350,9 @@ export class ProductImportService {
             !merchantName && "merchant",
             !row.website?.trim() && "website",
             (!Number.isInteger(productId) || productId <= 0) && "productId",
+            !offerRegion && "region/currency (CA/CAD or US/USD)",
+            ((rawMerchantName?.trim().toLowerCase() === "amazon.ca" && offerRegion?.region !== "CA") || (rawMerchantName?.trim().toLowerCase() === "amazon.com" && offerRegion?.region !== "US")) && "Amazon domain does not match region",
+            this.amazonDomainMismatch(row.website, offerRegion) && "Amazon website domain does not match region",
             incomingPrice === undefined && "price (positive amount or -1)",
             (Boolean(row.stock?.trim()) && parsedStock === undefined) && "stock (true/false or 1/0)",
           ].filter(Boolean);
@@ -369,6 +392,7 @@ export class ProductImportService {
           const wasCreated = await this.productMerchantRepository.upsertImportedOffer({
             productId,
             merchantId,
+            ...offerRegion!,
             website: row.website,
             price: incomingPrice,
             stock: parsedStock,
@@ -380,7 +404,6 @@ export class ProductImportService {
             updated += 1;
           }
 
-          await this.syncProductPriceFromLowestOffer(productId);
         } catch (error: unknown) {
           failed += 1;
           errors.push({
@@ -401,7 +424,7 @@ export class ProductImportService {
     }
 
     return {
-      ok: failed === 0 && skipped === 0 && warnings === 0,
+      ok: failed === 0 && skipped === 0 && warnings === 0 && partialSuccess === 0,
       importType: "offers",
       message: "CSV merchant offer import completed",
       totals: {
@@ -432,7 +455,7 @@ export class ProductImportService {
     const invalidHeaders = invalidCsvHeaders(
       document.headers,
       rows.length,
-      ["brand", "name", "price", "merchant", "stock"],
+      ["brand", "name", "price", "merchant", "stock", "region", "currency"],
       "prices",
       startedAt,
     );
@@ -456,20 +479,23 @@ export class ProductImportService {
       try {
         const productName = row.name?.trim();
         const brand = row.brand?.trim();
-        const merchantName = row.merchant?.trim().toLowerCase() === "amazon.ca"
-          ? "Amazon"
-          : row.merchant?.trim();
-        const price = parseOfferPrice(row.price);
+        const merchantName = this.normalizeAmazonMerchant(row.merchant?.trim());
+        const offerRegion = this.parseOfferRegion(row);
+        const price = parseOfferPrice(row.price, offerRegion?.currency);
         const stock = parseOfferStock(row.stock);
 
         if (
           "productid" in row || "status" in row || !productName || !brand ||
-          !merchantName || price === undefined || stock === undefined
+          !merchantName || !offerRegion || price === undefined || stock === undefined ||
+          (row.merchant?.trim().toLowerCase() === "amazon.ca" && offerRegion?.region !== "CA") ||
+          (row.merchant?.trim().toLowerCase() === "amazon.com" && offerRegion?.region !== "US")
         ) {
           const invalidFields = [
             !productName && "name",
             !brand && "brand",
             !merchantName && "merchant",
+            !offerRegion && "region/currency (CA/CAD or US/USD)",
+            ((row.merchant?.trim().toLowerCase() === "amazon.ca" && offerRegion?.region !== "CA") || (row.merchant?.trim().toLowerCase() === "amazon.com" && offerRegion?.region !== "US")) && "Amazon domain does not match region",
             price === undefined && "price (positive amount or -1)",
             stock === undefined && "stock (true/false or 1/0)",
           ].filter(Boolean);
@@ -508,6 +534,7 @@ export class ProductImportService {
           const offerFound = await this.productMerchantRepository.refreshImportedPrice({
             productId,
             merchantId,
+            ...offerRegion!,
             price,
             stock,
           });
@@ -523,7 +550,6 @@ export class ProductImportService {
 
           rowWritten = true;
           updated += 1;
-          await this.syncProductPriceFromLowestOffer(productId);
         } catch (error: unknown) {
           failed += 1;
           errors.push({
@@ -541,10 +567,11 @@ export class ProductImportService {
         partialSuccess += persisted.partialSuccess;
         await onRecord?.({ record: i + 1, received: rows.length, processed, created: 0, updated, skipped, failed, warnings, partialSuccess });
       }
+
     }
 
     return {
-      ok: failed === 0 && skipped === 0 && warnings === 0,
+      ok: failed === 0 && skipped === 0 && warnings === 0 && partialSuccess === 0,
       importType: "prices",
       message: "CSV price refresh completed",
       totals: {
@@ -567,11 +594,18 @@ export class ProductImportService {
     };
   }
 
-  private async syncProductPriceFromLowestOffer(productId: number): Promise<void> {
-    const lowestPrice =
-      await this.productMerchantRepository.getLowestPriceByProductId(productId);
-    if (lowestPrice != null) {
-      await this.productRepository.updatePrice(productId, lowestPrice);
-    }
+  private normalizeAmazonMerchant(name: string | undefined): string | undefined {
+    const normalized = name?.trim().toLowerCase();
+    return normalized === "amazon.ca" || normalized === "amazon.com" ? "Amazon" : name;
   }
+
+  private amazonDomainMismatch(website: string | undefined, region: { region: "CA" | "US" } | undefined): boolean {
+    if (!website || !region) return false;
+    let hostname = "";
+    try { hostname = new URL(website).hostname.toLowerCase(); } catch { return false; }
+    if (hostname === "amazon.ca" || hostname.endsWith(".amazon.ca")) return region.region !== "CA";
+    if (hostname === "amazon.com" || hostname.endsWith(".amazon.com")) return region.region !== "US";
+    return false;
+  }
+
 }

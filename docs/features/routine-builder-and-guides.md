@@ -40,7 +40,7 @@ After save, users get a shareable URL: `/routine/[id]`.
 - `removeProductFromSlot`, `clearRoutine`
 - Auto-save to `localStorage` after hydration
 
-The builder shares the catalog's browser offer cache (60 seconds, at most 200 products). Adding a recently priced catalog product normally needs no additional offer request. Existing draft prices, merchant details, and images survive failed lookups; 429 responses show a retry countdown and block new uncached offer requests during the shared cooldown. A successful empty offer result is distinct from a failure and clears an unavailable price. Restoring an existing local draft does not automatically refresh all its prices. Images are carried with the product separately from merchant lookups.
+The builder shares the catalog's browser offer cache (60 seconds, at most 200 products), partitioned by region. Changing region reloads draft offers for that market and hides prices from the previously selected market while the new lookup is pending. A successful empty offer result clears an unavailable price; failed requests retain prices only when they belong to the current region. Routine totals show partial sums and the number of products without a regional price.
 
 ## Viewing a routine
 
@@ -52,7 +52,7 @@ Server/client code loads:
 - `GET /api/routines/id/:id/products` — products in the routine
 - Batched merchant offers via `getMerchantOffersByProductIds` (6h revalidate on server fetches)
 
-Displayed prices favor the **lowest merchant offer** per product (`pickLowestPriceOffer`), consistent with the builder.
+Displayed prices favor the **lowest eligible merchant offer** for the selected region per product (`pickLowestPriceOffer`), consistent with the builder. Unknown historical offers are excluded. Guide totals use those regional offers; price-range filters include routines only when every linked product has a price in that region, so partial totals are not compared as complete totals.
 
 ## Community guides
 

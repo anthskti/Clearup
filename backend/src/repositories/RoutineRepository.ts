@@ -56,7 +56,7 @@ export class RoutineRepository {
     return routines.map((routine: any) => this.mapToRoutineType(routine));
   }
 
-  //Get Routines for a user with linked products (incl. imageUrls and price)
+  //Get routines for a user with linked products (regional prices load separately).
   async findByUserIdWithProducts(userId: string): Promise<RoutineWithProducts[]> {
     const routines = await RoutineModel.findAll({
       where: { userId },
@@ -79,7 +79,6 @@ export class RoutineRepository {
                 "name",
                 "brand",
                 "category",
-                "price",
                 "imageUrls",
               ],
             },
@@ -329,33 +328,26 @@ export class RoutineRepository {
     return map;
   }
 
-  async findTotalPricesForRoutineIds(
-    routineIds: number[],
-  ): Promise<Map<number, number>> {
-    const map = new Map<number, number>();
-    for (const id of routineIds) {
-      map.set(id, 0);
-    }
-    if (!routineIds.length) {
-      return map;
-    }
-    const rows = (await sequelize.query(
-      `
-      SELECT rp."routineId" AS "routineId", COALESCE(SUM(p.price), 0)::float AS total
-      FROM routine_products rp
-      INNER JOIN products p ON p.id = rp."productId"
-      WHERE rp."routineId" IN (:routineIds)
-      GROUP BY rp."routineId"
-      `,
-      {
-        replacements: { routineIds },
-        type: QueryTypes.SELECT,
-      },
-    )) as { routineId: number; total: number }[];
-
-    for (const row of rows) {
-      map.set(Number(row.routineId), Number(row.total) || 0);
-    }
+  async findRegionalRoutineTotals(
+    routineIds: number[], region: "CA" | "US",
+  ): Promise<Map<number, { total: number; pricedProducts: number; totalProducts: number }>> {
+    const map = new Map<number, { total: number; pricedProducts: number; totalProducts: number }>();
+    if (!routineIds.length) return map;
+    const currency = region === "US" ? "USD" : "CAD";
+    const rows = await sequelize.query(
+      `SELECT rp."routineId" AS "routineId",
+        COALESCE(SUM((SELECT MIN(pm.price) FROM product_merchants pm WHERE pm."productId" = p.id AND pm.region = :region AND pm.currency = :currency AND pm.price IS NOT NULL)), 0)::float AS total,
+        COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM product_merchants pm WHERE pm."productId" = p.id AND pm.region = :region AND pm.currency = :currency AND pm.price IS NOT NULL))::int AS "pricedProducts",
+        COUNT(*)::int AS "totalProducts"
+      FROM routine_products rp INNER JOIN products p ON p.id = rp."productId"
+      WHERE rp."routineId" IN (:routineIds) GROUP BY rp."routineId"`,
+      { replacements: { routineIds, region, currency }, type: QueryTypes.SELECT },
+    ) as { routineId: number; total: number; pricedProducts: number; totalProducts: number }[];
+    for (const row of rows) map.set(Number(row.routineId), {
+      total: Number(row.total) || 0,
+      pricedProducts: Number(row.pricedProducts) || 0,
+      totalProducts: Number(row.totalProducts) || 0,
+    });
     return map;
   }
 
@@ -368,8 +360,11 @@ export class RoutineRepository {
     tags: SkinType[];
     minPrice?: number;
     maxPrice?: number;
+    region?: "CA" | "US";
   }): Promise<GuideRoutinePage> {
     const { limit, offset, tags, minPrice, maxPrice } = options;
+    const region = options.region ?? "CA";
+    const currency = region === "US" ? "USD" : "CAD";
 
     const tagsClause =
       tags.length > 0
@@ -379,24 +374,25 @@ export class RoutineRepository {
         : "";
 
     const routineTotalSql = `(
-      SELECT COALESCE(SUM(p.price), 0)
+      SELECT COALESCE(SUM((SELECT MIN(pm.price) FROM product_merchants pm WHERE pm."productId" = p.id AND pm.region = '${region}' AND pm.currency = '${currency}' AND pm.price IS NOT NULL)), 0)
       FROM routine_products rp
       INNER JOIN products p ON p.id = rp."productId"
       WHERE rp."routineId" = r.id
     )`;
+    const completeRoutineClause = `AND NOT EXISTS (SELECT 1 FROM routine_products missing_rp INNER JOIN products missing_p ON missing_p.id = missing_rp."productId" WHERE missing_rp."routineId" = r.id AND NOT EXISTS (SELECT 1 FROM product_merchants pm WHERE pm."productId" = missing_p.id AND pm.region = '${region}' AND pm.currency = '${currency}' AND pm.price IS NOT NULL))`;
 
     const minPriceClause =
       minPrice !== undefined &&
       Number.isFinite(minPrice) &&
       minPrice > 0
-        ? `AND ${routineTotalSql} >= :minPrice`
+        ? `${completeRoutineClause} AND ${routineTotalSql} >= :minPrice`
         : "";
 
     const maxPriceClause =
       maxPrice !== undefined &&
       Number.isFinite(maxPrice) &&
       maxPrice >= 0
-        ? `AND ${routineTotalSql} <= :maxPrice`
+        ? `${completeRoutineClause} AND ${routineTotalSql} <= :maxPrice`
         : "";
 
     const filterReplacements: Record<string, unknown> = {};
@@ -456,7 +452,7 @@ export class RoutineRepository {
 
     const [previewMap, priceMap] = await Promise.all([
       this.findPreviewImageUrlsForRoutines(orderedIds, 4),
-      this.findTotalPricesForRoutineIds(orderedIds),
+      this.findRegionalRoutineTotals(orderedIds, region),
     ]);
 
     const guideRoutines = sorted.map(
@@ -468,7 +464,9 @@ export class RoutineRepository {
         author: r.author,
         skinTypeTags: r.skinTypeTags ?? [],
         previewImageUrls: previewMap.get(r.id) ?? [],
-        estimatedTotalPrice: priceMap.get(r.id) ?? 0,
+        estimatedTotalPrice: priceMap.get(r.id)?.total ?? 0,
+        pricedProducts: priceMap.get(r.id)?.pricedProducts ?? 0,
+        missingPriceCount: (priceMap.get(r.id)?.totalProducts ?? 0) - (priceMap.get(r.id)?.pricedProducts ?? 0),
       }),
     );
     return { routines: guideRoutines, total };
@@ -567,7 +565,6 @@ export class RoutineRepository {
                     name: rp.product.name,
                     brand: rp.product.brand,
                     category: rp.product.category,
-                    price: rp.product.price,
                     imageUrls: normalizeImageUrls(rp.product.imageUrls),
                   }
                 : undefined,

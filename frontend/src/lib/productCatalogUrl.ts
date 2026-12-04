@@ -21,9 +21,11 @@ export function queryFor(
   filters: ProductListFilters,
   search: string,
   page = 1,
+  region: "CA" | "US" = "CA",
 ): string {
   const query = productListFiltersToSearchParams(filters, search);
   if (page > 1) query.set("page", String(page));
+  query.set("region", region);
   return query.toString();
 }
 
@@ -51,6 +53,7 @@ export function normalizeQuery(
       pageValues.length === 1 ? pageValues[0] : undefined,
       PRODUCT_CATALOG_PAGE_SIZE,
     ),
+    params.get("region") === "US" ? "US" : "CA",
   );
 }
 

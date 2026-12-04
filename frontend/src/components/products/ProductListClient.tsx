@@ -22,6 +22,7 @@ import ProductCatalogPagination from "./ProductCatalogPagination";
 import MerchantOffersNotice from "./MerchantOffersNotice";
 import { ServiceNotice } from "@/components/ServiceNotice";
 import { getCatalogMerchantOffersByProductIds } from "@/lib/catalogMerchantOffers";
+import { useSearchParams } from "next/navigation";
 import { pickLowestPriceOffer } from "@/lib/products";
 import {
   type CatalogScope,
@@ -133,6 +134,7 @@ export default function ProductListClient({
   ]);
 
   const productKey = products.map((product) => product.id).join(",");
+  const region = useSearchParams().get("region") === "US" ? "US" : "CA";
   const currentOfferFailure = offerFailure?.productKey === productKey ? offerFailure : null;
 
   useEffect(() => {
@@ -140,7 +142,7 @@ export default function ProductListClient({
     const productIds = products.map((product) => product.id);
     if (!productIds.length) return;
 
-    void getCatalogMerchantOffersByProductIds(productIds, { signal: controller.signal }).then(({ offers, error: offerError }) => {
+    void getCatalogMerchantOffersByProductIds(productIds, { signal: controller.signal }, region).then(({ offers, error: offerError }) => {
       if (controller.signal.aborted) return;
       setOfferPrices((previous) => ({
         ...previous,
@@ -162,7 +164,7 @@ export default function ProductListClient({
     return () => {
       controller.abort();
     };
-  }, [products, productKey, offerRetryVersion]);
+  }, [products, productKey, offerRetryVersion, region]);
 
   const retryOffers = () => {
     if (currentOfferFailure?.isRetrying) return;
@@ -302,8 +304,8 @@ export default function ProductListClient({
         return (
           <span className="font-bold text-zinc-900 block">
             {offerPrices[product.id] == null
-              ? "-"
-              : `$${offerPrices[product.id]!.toFixed(2)}`}
+              ? "Price unavailable"
+              : `${region === "US" ? "US" : "CA"} $${offerPrices[product.id]!.toFixed(2)}`}
           </span>
         );
       case "add":
@@ -535,7 +537,7 @@ export default function ProductListClient({
                 aria-label="Remove price filter"
                 className={activeFilterTagClassName}
               >
-                Price: {formatPriceRangeLabel([filters.minPrice, filters.maxPrice], PRODUCT_PRICE_SLIDER_MAX)}
+                Price: {formatPriceRangeLabel([filters.minPrice, filters.maxPrice], PRODUCT_PRICE_SLIDER_MAX, region === "US" ? "US $" : "CA $")}
                 <X size={14} className="xl:size-3" aria-hidden="true" />
               </button>
             )}

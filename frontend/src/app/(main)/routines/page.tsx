@@ -7,6 +7,8 @@ import { getPublicGuides } from "@/lib/routines";
 import { parseSkinTypeTagsFromParam } from "@/lib/routineSkinTypeTags";
 import { parsePageParam } from "@/lib/pagination";
 import { redirect } from "next/navigation";
+import { type Region } from "@/lib/region";
+import { getRequestRegion } from "@/lib/region.server";
 
 export const metadata: Metadata = {
   title: "Community Routines | Clearup",
@@ -19,11 +21,13 @@ type Props = {
     minPrice?: string;
     maxPrice?: string;
     page?: string | string[];
+    region?: string;
   }>;
 };
 
 export default async function CommunityRoutinesPage({ searchParams }: Props) {
   const sp = await searchParams;
+  const region: Region = sp.region === "CA" || sp.region === "US" ? sp.region : await getRequestRegion();
   const tagsParam = sp.tags?.trim() ?? "";
   const minPriceParam = sp.minPrice?.trim() ?? "";
   const maxPriceParam = sp.maxPrice?.trim() ?? "";
@@ -42,6 +46,7 @@ export default async function CommunityRoutinesPage({ searchParams }: Props) {
       maxPrice: maxPriceParam,
       limit,
       offset,
+      region,
     });
     routines = result.routines;
     total = result.total;
@@ -54,6 +59,7 @@ export default async function CommunityRoutinesPage({ searchParams }: Props) {
   if (tagsParam) resultParams.set("tags", tagsParam);
   if (minPriceParam) resultParams.set("minPrice", minPriceParam);
   if (maxPriceParam) resultParams.set("maxPrice", maxPriceParam);
+  resultParams.set("region", region);
   if (!loadError && page > lastPage) {
     if (lastPage > 1) resultParams.set("page", String(lastPage));
     redirect(`/routines${resultParams.size ? `?${resultParams}` : ""}`);
@@ -80,7 +86,7 @@ export default async function CommunityRoutinesPage({ searchParams }: Props) {
         </header>
 
         <GuidesFilters
-          key={`tags=${tagsParam}|min=${minPriceParam}|max=${maxPriceParam}`}
+          key={`region=${region}|tags=${tagsParam}|min=${minPriceParam}|max=${maxPriceParam}`}
           initialTags={initialTags}
           initialTagsParam={tagsParam}
           initialMinPrice={minPriceParam}
@@ -93,6 +99,7 @@ export default async function CommunityRoutinesPage({ searchParams }: Props) {
             <GuidesGrid
               items={routines}
               filtered={initialTags.length > 0 || !!minPriceParam || !!maxPriceParam}
+              region={region}
             />
           )}
         </GuidesFilters>

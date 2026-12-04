@@ -36,7 +36,7 @@ export interface RoutineProduct {
 export type RoutineProductWithDetails = RoutineProduct & {
   product?: Pick<
     Product,
-    "id" | "name" | "brand" | "category" | "price" | "imageUrls"
+    "id" | "name" | "brand" | "category" | "imageUrls"
   >;
 };
 
@@ -54,6 +54,8 @@ export type FeaturedRoutine = {
   skinTypeTags: SkinType[];
   previewImageUrls: string[];
   estimatedTotalPrice: number;
+  pricedProducts?: number;
+  missingPriceCount?: number;
 };
 
 // One product's AM/PM note fields for PATCH /routines/id/:id/notes. 
@@ -74,6 +76,8 @@ export type GuideRoutine = {
   skinTypeTags: SkinType[];
   previewImageUrls: string[];
   estimatedTotalPrice: number;
+  pricedProducts?: number;
+  missingPriceCount?: number;
 };
 
 export type GuideRoutinePage = {

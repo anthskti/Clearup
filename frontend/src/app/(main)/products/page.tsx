@@ -14,6 +14,8 @@ import {
 import { parsePageParam } from "@/lib/pagination";
 import type { CatalogError, Product } from "@/types/product";
 import { redirect } from "next/navigation";
+import { parseRegion, type Region } from "@/lib/region";
+import { cookies } from "next/headers";
 
 export const dynamic = "force-dynamic";
 
@@ -33,8 +35,11 @@ export default async function AllProductsPage({ searchParams }: PageProps) {
     parseGlobalProductListFiltersFromSearchParams(flatParams);
   const initialSearch = flatParams.search ?? "";
   const page = parsePageParam(rawParams.page, PRODUCT_CATALOG_PAGE_SIZE);
+  const cookieStore = await cookies();
+  const region: Region = parseRegion(flatParams.region ?? cookieStore.get("clearup-region")?.value);
   const resultParams = productListFiltersToSearchParams(initialFilters, initialSearch);
   if (page > 1) resultParams.set("page", String(page));
+  resultParams.set("region", region);
   const resultQuery = resultParams.toString();
 
   let productsPage: { products: Product[]; total: number } = {
@@ -49,6 +54,7 @@ export default async function AllProductsPage({ searchParams }: PageProps) {
       {
         search: initialSearch || undefined,
         filters: initialFilters,
+        region,
       },
     );
   } catch (error) {
@@ -71,7 +77,7 @@ export default async function AllProductsPage({ searchParams }: PageProps) {
     redirect(`/products${resultParams.size ? `?${resultParams}` : ""}`);
   }
 
-  const listKey = "all-products";
+  const listKey = `all-products-${region}`;
 
   return (
     <ProductListClient

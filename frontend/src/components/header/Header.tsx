@@ -2,6 +2,7 @@
 
 import ClearupLogoLink from "@/components/ClearupLogoLink";
 import { usePathname, useRouter } from "next/navigation";
+import { Suspense } from "react";
 import { useEffect, useState, useRef, useSyncExternalStore } from "react";
 import { Menu } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
@@ -11,6 +12,7 @@ import { useEffectiveRole } from "@/hooks/useEffectiveRole";
 import DesktopNav from "./DesktopNav";
 import ProfileMenu from "./ProfileMenu";
 import MobileNavDrawer from "./MobileNavDrawer";
+import RegionSelector from "./RegionSelector";
 
 const emptySubscribe = () => () => {};
 
@@ -215,6 +217,7 @@ function Header() {
             setIsProfileOpen={setIsProfileOpen}
           />
 
+          <div className="flex items-center justify-end gap-2">
           <ProfileMenu
             mounted={mounted}
             isPending={isPending}
@@ -234,6 +237,10 @@ function Header() {
             retryAt={getSessionRetryAt()}
             onRetrySession={refetchSession}
           />
+          <Suspense fallback={<span className="h-9 w-36" aria-hidden />}>
+            <RegionSelector />
+          </Suspense>
+          </div>
         </nav>
       </header>
 

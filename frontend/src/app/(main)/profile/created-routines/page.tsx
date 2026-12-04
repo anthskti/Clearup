@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LayoutGrid, List, Loader2, Plus, Sparkles } from "lucide-react";
 import RoutinePreviewCard, {
-  estimatedPriceFromRoutineProducts,
   previewUrlsFromRoutineProducts,
 } from "@/components/guides/RoutinePreviewCard";
 import CreatedRoutineRow from "@/components/routine/CreatedRoutineRow";
@@ -16,16 +15,21 @@ import { AuthSessionUnavailable } from "@/components/AuthSessionUnavailable";
 import { getSessionRetryAt, isTemporaryAuthError } from "@/lib/auth-retry";
 import { getMyRoutines } from "@/lib/routines";
 import type { RoutineWithProducts } from "@/types/routine";
+import { useSearchParams } from "next/navigation";
+import { getCatalogMerchantOffersByProductIds } from "@/lib/catalogMerchantOffers";
+import { pickLowestPriceOffer } from "@/lib/products";
 
 export default function CreatedRoutinesPage() {
   const { data: session, isPending, error: sessionError, refetch } = authClient.useSession();
   const router = useRouter();
+  const region = useSearchParams().get("region") === "US" ? "US" : "CA";
   const userId = session?.user?.id;
   const [routines, setRoutines] = useState<RoutineWithProducts[]>([]);
   const [isLoadingRoutines, setIsLoadingRoutines] = useState(true);
   const [error, setError] = useState("");
   const [retryCount, setRetryCount] = useState(0);
   const [isListView, setIsListView] = useState(false);
+  const [regionalPrices, setRegionalPrices] = useState<{ region: "CA" | "US"; prices: Record<number, { total: number; priced: number; missing: number }> } | null>(null);
 
   useEffect(() => {
     if (isPending || sessionError || !userId) return;
@@ -47,6 +51,28 @@ export default function CreatedRoutinesPage() {
       active = false;
     };
   }, [userId, isPending, sessionError, retryCount]);
+
+  useEffect(() => {
+    const ids = [...new Set(routines.flatMap((routine) => (routine.products ?? []).map((item) => item.product?.id).filter((id): id is number => typeof id === "number" && Number.isSafeInteger(id) && id > 0)))];
+    if (!ids.length) return;
+    const controller = new AbortController();
+    void getCatalogMerchantOffersByProductIds(ids, { signal: controller.signal }, region).then(({ offers }) => {
+      if (controller.signal.aborted) return;
+      const next: Record<number, { total: number; priced: number; missing: number }> = {};
+      for (const routine of routines) {
+        const products = routine.products ?? [];
+        const prices = products.map((item) => {
+          const id = item.product?.id;
+          return id ? pickLowestPriceOffer(offers[id] ?? [])?.price ?? null : null;
+        });
+        const available = prices.filter((price): price is number => price !== null);
+        next[routine.id] = { total: available.reduce((sum, price) => sum + price, 0), priced: available.length, missing: products.length - available.length };
+      }
+      setRegionalPrices({ region, prices: next });
+    });
+    return () => controller.abort();
+  }, [routines, region]);
+  const currentRegionalPrices = regionalPrices?.region === region ? regionalPrices.prices : {};
 
   useEffect(() => {
     if (!isPending && (sessionError?.status === 401 || (!session && !sessionError))) {
@@ -165,7 +191,7 @@ export default function CreatedRoutinesPage() {
                 <div key={routine.id}>
                   {isListView && (
                     <div className="hidden md:block">
-                      <CreatedRoutineRow routine={routine} />
+                      <CreatedRoutineRow routine={routine} total={currentRegionalPrices[routine.id]?.total ?? 0} missingPriceCount={currentRegionalPrices[routine.id]?.missing ?? routine.products?.length ?? 0} currency={region === "US" ? "USD" : "CAD"} />
                     </div>
                   )}
                   <RoutinePreviewCard
@@ -174,7 +200,10 @@ export default function CreatedRoutinesPage() {
                     authorLabel={routine.author?.name?.trim()}
                     skinTypeTags={routine.skinTypeTags ?? []}
                     previewImageUrls={previewUrlsFromRoutineProducts(routine)}
-                    estimatedTotalPrice={estimatedPriceFromRoutineProducts(routine)}
+                    estimatedTotalPrice={currentRegionalPrices[routine.id]?.total ?? 0}
+                    pricedProducts={currentRegionalPrices[routine.id]?.priced ?? 0}
+                    missingPriceCount={currentRegionalPrices[routine.id]?.missing ?? routine.products?.length ?? 0}
+                    currency={region === "US" ? "USD" : "CAD"}
                     className={isListView ? "md:hidden" : undefined}
                   />
                 </div>

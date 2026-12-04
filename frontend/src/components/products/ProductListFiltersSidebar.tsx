@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   CATEGORY_CONFIG,
   ALL_PRODUCTS_CONFIG,
@@ -78,6 +79,7 @@ export default function ProductListFiltersSidebar({
   availableBrands,
   showPriceApply = true,
 }: ProductListFiltersSidebarProps) {
+  const currency = useSearchParams().get("region") === "US" ? "USD" : "CAD";
   const config =
     scope.type === "all"
       ? ALL_PRODUCTS_CONFIG
@@ -178,7 +180,7 @@ export default function ProductListFiltersSidebar({
         id="price"
         instanceId={instanceId}
         appearance={appearance}
-        title={appearance === "rail" ? "Price (CAD)" : "Price"}
+        title={appearance === "rail" ? `Price (${currency})` : "Price"}
         selectedCount={
           filters.minPrice > 0 || filters.maxPrice < PRODUCT_PRICE_SLIDER_MAX
             ? 1
@@ -189,13 +191,14 @@ export default function ProductListFiltersSidebar({
       >
         <PriceRangeFilter
           idPrefix={`${instanceId}-product-price`}
-          title="Catalog price (CAD)"
+          title={`Catalog price (${currency})`}
           value={draftPriceRange}
           onChange={onDraftPriceChange}
           sliderMax={PRODUCT_PRICE_SLIDER_MAX}
           step={1}
           size="compact"
           hideTitle={appearance === "rail"}
+          currencyPrefix={currency === "USD" ? "US $" : "CA $"}
         />
         {showPriceApply && (
           <Button
