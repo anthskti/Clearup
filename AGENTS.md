@@ -20,7 +20,7 @@ Two independent bun packages in one repo (no workspace tooling): run all command
 
 Backend (`cd backend`): `bun install`, `bun dev`, `bun run build` (tsc, the type check), `bun run migrate:up` / `migrate:down`, `bun run seed:merchants`.
 Frontend (`cd frontend`): `bun install`, `bun dev`, `bun run lint`, `bun run build`.
-There is no automated test suite. Validate with `bun run build` (both packages) and `bun run lint` (frontend), plus manual checks where relevant.
+Run `bun run test` in each package for the small, database-free logic suite. Validate with tests and `bun run build` (both packages), `bun run lint` (frontend), plus manual checks where relevant. Tests live in each package’s `tests/` directory; see README for running individual files.
 
 ## Git commits
 

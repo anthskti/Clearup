@@ -286,6 +286,7 @@ Rate limits: classified catalog and auth requests use dedicated IP token buckets
 | `bun run build` / `bun run start`     | Production compile + run           |
 | `bun run migrate:up` / `migrate:down` | Umzug migrations                   |
 | `bun run seed:merchants`              | Seed merchant data from CSV        |
+| `bun run test`                        | Run database-free logic tests      |
 | `bun run test:ses`                    | Send test email via SES            |
 
 **Frontend (`frontend/`):**
@@ -295,6 +296,22 @@ Rate limits: classified catalog and auth requests use dedicated IP token buckets
 | `bun dev`                 | Run development frontend         |
 | `bun run build` / `start` | Production build                 |
 | `bun run analyze`         | Bundle analysis (`ANALYZE=true`) |
+| `bun run test`            | Run database-free logic tests    |
+
+## Logic tests
+
+Run `bun run test` from `backend/` or `frontend/`. No running API, database, credentials, or new dependencies are required. Both suites run in the existing CI jobs before builds and deployment.
+
+To run only a relevant file while developing:
+
+```bash
+cd backend
+bun test ./tests/productImport.test.js
+```
+
+The backend tests exercise CSV price parsing and the product-import service with repository test doubles. Frontend tests cover offer selection, market-specific caches, request failures, and rate-limit cooldowns using fake fetch responses and a controlled clock. They do not send real requests or write database rows.
+
+Add small happy-path and regression cases around observable behavior. Avoid CSS assertions, large snapshots, and tests tied to private implementation details. Run the full package suite before pushing; SQL, migrations, authentication, and browser flows still need integration or manual verification. Plain JavaScript test files use Bun’s built-in runner without adding test type packages to application builds.
 
 ## Feature documentation
 
