@@ -8,7 +8,9 @@ export async function setShoppingRegion(region: Region, returnPath: string): Pro
   if (region !== "CA" && region !== "US") throw new Error("Invalid shopping region");
   // Only allow local navigation, even when the action is called outside the UI.
   const target = new URL(returnPath, "https://clearup.local");
-  if (target.origin !== "https://clearup.local") throw new Error("Invalid return path");
+  if (target.origin !== "https://clearup.local" || target.pathname.startsWith("//")) {
+    throw new Error("Invalid return path");
+  }
   for (const key of ["region", "page", "minPrice", "maxPrice"]) target.searchParams.delete(key);
 
   const cookieStore = await cookies();
