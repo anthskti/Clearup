@@ -1,3 +1,4 @@
+import { parseRegionQuery, REGION_QUERY_ERROR, isRegion, currencyForRegion } from "../lib/region";
 import { Request, Response } from "express";
 import { ProductService } from "../services/ProductService";
 import { MAX_PRODUCT_PAGE_SIZE, parseProductPagination } from "../lib/productPagination";
@@ -46,8 +47,8 @@ export class ProductController {
       }
       const { limit, offset } = pagination;
       const searchQuery = req.query.search as string | undefined;
-      const region = req.query.region === undefined ? "CA" : req.query.region;
-      if (region !== "CA" && region !== "US") { res.status(400).json({ error: "region must be CA or US" }); return; }
+      const region = parseRegionQuery(req.query.region);
+      if (region === undefined) { res.status(400).json({ error: REGION_QUERY_ERROR }); return; }
       const listFilters = parseProductListQuery(
         req.query as Record<string, unknown>,
       );
@@ -87,8 +88,8 @@ export class ProductController {
       const { limit, offset } = pagination;
       const category = req.params.category as ProductCategory;
       const searchQuery = req.query.search as string | undefined;
-      const region = req.query.region === undefined ? "CA" : req.query.region;
-      if (region !== "CA" && region !== "US") { res.status(400).json({ error: "region must be CA or US" }); return; }
+      const region = parseRegionQuery(req.query.region);
+      if (region === undefined) { res.status(400).json({ error: REGION_QUERY_ERROR }); return; }
 
       const listFilters = parseProductListQuery(
         req.query as Record<string, unknown>,
@@ -193,8 +194,8 @@ export class ProductController {
   // GET /api/products/merchants/batch?ids=1,2,3
   async getMerchantsBatch(req: Request, res: Response): Promise<void> {
     try {
-      const region = req.query.region === undefined ? "CA" : req.query.region;
-      if (region !== "CA" && region !== "US") { res.status(400).json({ error: "region must be CA or US" }); return; }
+      const region = parseRegionQuery(req.query.region);
+      if (region === undefined) { res.status(400).json({ error: REGION_QUERY_ERROR }); return; }
       const raw = req.query.ids;
       if (raw === undefined || raw === "") {
         res.json({});
@@ -227,8 +228,8 @@ export class ProductController {
   async getMerchantsById(req: Request, res: Response): Promise<void> {
     try {
       const productId = parseInt(req.params.id as string);
-      const region = req.query.region === undefined ? "CA" : req.query.region;
-      if (region !== "CA" && region !== "US") { res.status(400).json({ error: "region must be CA or US" }); return; }
+      const region = parseRegionQuery(req.query.region);
+      if (region === undefined) { res.status(400).json({ error: REGION_QUERY_ERROR }); return; }
       const pm = await this.productService.getMerchantsByProductId(productId, region);
       res.json(pm);
     } catch (error: unknown) {
@@ -431,7 +432,7 @@ export class ProductController {
 function isValidOfferRegion(body: unknown): boolean {
   if (!body || typeof body !== "object") return false;
   const value = body as Record<string, unknown>;
-  return (value.region === "CA" && value.currency === "CAD") || (value.region === "US" && value.currency === "USD");
+  return isRegion(value.region) && value.currency === currencyForRegion(value.region);
 }
 
 function amazonDomainMismatch(website: unknown, region: unknown): boolean {

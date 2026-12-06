@@ -1,5 +1,6 @@
 "use client";
 
+import { REGIONS, parseRegion, currencyForRegion, type Region } from "@/lib/region";
 import { useRegion } from "@/components/RegionProvider";
 
 import React, { useEffect, useState } from "react";
@@ -36,7 +37,7 @@ export default function AddMerchantModal({
   const [price, setPrice] = useState("");
   const [inStock, setInStock] = useState(true);
   const [shippingInfo, setShippingInfo] = useState("Free Shipping");
-  const [region, setRegion] = useState<"CA" | "US">(selectedRegion);
+  const [region, setRegion] = useState<Region>(selectedRegion);
 
   // Merchant modal opens and closes
   useEffect(() => {
@@ -68,7 +69,7 @@ export default function AddMerchantModal({
         stock: inStock,
         shipping: shippingInfo,
         region,
-        currency: region === "CA" ? "CAD" : "USD",
+        currency: currencyForRegion(region),
       });
 
       // Refresh page data and close
@@ -111,9 +112,10 @@ export default function AddMerchantModal({
             <form onSubmit={handleSubmit} className="space-y-6">
               <div>
                 <label htmlFor="offer-region" className="block text-xs font-bold uppercase text-zinc-500 mb-2">Offer region</label>
-                <select id="offer-region" value={region} onChange={(event) => setRegion(event.target.value === "US" ? "US" : "CA")} className="w-full rounded-lg border border-zinc-200 p-2 text-sm">
-                  <option value="CA">Canada · CAD</option>
-                  <option value="US">United States · USD</option>
+                <select id="offer-region" value={region} onChange={(event) => setRegion(parseRegion(event.target.value))} className="w-full rounded-lg border border-zinc-200 p-2 text-sm">
+                  {REGIONS.map((option) => (
+                    <option key={option.region} value={option.region}>{option.name} · {option.currency}</option>
+                  ))}
                 </select>
               </div>
               {/* Merchant Selection */}

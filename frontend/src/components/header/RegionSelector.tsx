@@ -7,12 +7,7 @@ import { Check, Loader2, X } from "lucide-react";
 import { setShoppingRegion } from "@/app/actions/region";
 import { useRegion } from "@/components/RegionProvider";
 import { Button } from "@/components/ui/button";
-import type { Region } from "@/lib/region";
-
-const REGIONS = [
-  { region: "CA", name: "Canada", currency: "CAD", flag: "/flags/can-flag.svg" },
-  { region: "US", name: "United States", currency: "USD", flag: "/flags/us-flag.svg" },
-] as const;
+import { REGIONS, type Region } from "@/lib/region";
 
 export default function RegionSelector() {
   const region = useRegion();

@@ -1,5 +1,6 @@
 "use client";
 
+import { REGION_CONFIG } from "@/lib/region";
 import { useRegion } from "@/components/RegionProvider";
 
 import { useState } from "react";
@@ -199,7 +200,7 @@ export default function ProductClient({
 
             {merchantList.length === 0 ? (
               <p className="rounded-lg border border-zinc-200 bg-white p-4 text-sm text-zinc-600">
-                No retailers listed for {region === "US" ? "the United States" : "Canada"} yet.
+                No retailers listed for {REGION_CONFIG[region].name} yet.
               </p>
             ) : (
             <div className="overflow-hidden rounded-lg">

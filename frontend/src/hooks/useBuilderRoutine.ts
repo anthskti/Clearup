@@ -1,3 +1,4 @@
+import type { Region } from "@/lib/region";
 import { useRegion } from "@/components/RegionProvider";
 import { useState, useEffect, useCallback, useSyncExternalStore, useRef } from "react";
 import { Product, ProductCategory, type CatalogError } from "@/types/product";
@@ -120,8 +121,8 @@ export const useBuilderRoutine = () => {
   const [offerFailures, setOfferFailures] = useState<Record<number, CatalogError>>({});
   const [isRetryingOffers, setIsRetryingOffers] = useState(false);
   const [offerRequestIds, setOfferRequestIds] = useState<number[]>([]);
-  const [pricesRegion, setPricesRegion] = useState<"CA" | "US" | null>(null);
-  const pricesRegionRef = useRef<"CA" | "US" | null>(null);
+  const [pricesRegion, setPricesRegion] = useState<Region | null>(null);
+  const pricesRegionRef = useRef<Region | null>(null);
 
   if (isClient && !isLoaded) {
     const restored = readStoredRoutine();

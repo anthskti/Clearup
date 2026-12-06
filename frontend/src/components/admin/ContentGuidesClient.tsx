@@ -1,5 +1,6 @@
 "use client";
 
+import type { Region } from "@/lib/region";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import RoutinePreviewCard from "@/components/guides/RoutinePreviewCard";
 import { getFeaturedRoutineCandidate } from "@/lib/routines";
@@ -44,7 +45,7 @@ export function ContentGuidesClient({
 }: {
   initialFeatured: FeaturedRoutine[];
   featuredLimit: number;
-  region: "CA" | "US";
+  region: Region;
 }) {
   const initialDraft = useMemo(() => initialFeatured.map(asCandidate), [initialFeatured]);
   const [draft, setDraft] = useState(initialDraft);

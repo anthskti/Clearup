@@ -2,10 +2,10 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import type { Region } from "@/lib/region";
+import { isRegion, type Region } from "@/lib/region";
 
 export async function setShoppingRegion(region: Region, returnPath: string): Promise<never> {
-  if (region !== "CA" && region !== "US") throw new Error("Invalid shopping region");
+  if (!isRegion(region)) throw new Error("Invalid shopping region");
   // Only allow local navigation, even when the action is called outside the UI.
   const target = new URL(returnPath, "https://clearup.local");
   if (target.origin !== "https://clearup.local" || target.pathname.startsWith("//")) {

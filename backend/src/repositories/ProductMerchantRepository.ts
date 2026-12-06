@@ -1,3 +1,4 @@
+import { DEFAULT_REGION, currencyForRegion, type Region } from "../lib/region";
 import { Op } from "sequelize";
 import ProductMerchantModel from "../models/ProductMerchant";
 import MerchantModel from "../models/Merchant";
@@ -10,9 +11,9 @@ import {
 import { withFencedImportWrite } from "./ImportJobRepository";
 
 export class ProductMerchantRepository {
-  async findByProductIdAndRegion(productId: number, region: string): Promise<ProductMerchantWithDetails[]> {
+  async findByProductIdAndRegion(productId: number, region: Region): Promise<ProductMerchantWithDetails[]> {
     const rows = await ProductMerchantModel.findAll({
-      where: { productId, region, currency: region === "CA" ? "CAD" : "USD" },
+      where: { productId, region, currency: currencyForRegion(region) },
       include: [{ model: MerchantModel, as: "merchant", attributes: ["id", "name", "logo"] }],
     });
     return rows.map((pm: any) => this.mapToProductMerchantWithDetailsType(pm));
@@ -21,13 +22,13 @@ export class ProductMerchantRepository {
   // GET all merchant rows for many products (single query).
   async findByProductIds(
     productIds: number[],
-    region: string = "CA",
+    region: Region = DEFAULT_REGION,
   ): Promise<ProductMerchantWithDetails[]> {
     if (!productIds.length) {
       return [];
     }
     const productMerchants = await ProductMerchantModel.findAll({
-      where: { productId: { [Op.in]: productIds }, region, currency: region === "CA" ? "CAD" : "USD" },
+      where: { productId: { [Op.in]: productIds }, region, currency: currencyForRegion(region) },
       include: [
         {
           model: MerchantModel,

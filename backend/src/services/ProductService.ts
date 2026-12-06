@@ -1,3 +1,4 @@
+import { DEFAULT_REGION, type Region } from "../lib/region";
 import { ProductRepository } from "../repositories/ProductRepository";
 import {
   CreateProductInput,
@@ -214,7 +215,7 @@ export class ProductService {
   // GET all merchants for a product
   async getMerchantsByProductId(
     productId: number,
-    region: string = "CA",
+    region: Region = DEFAULT_REGION,
   ): Promise<ProductMerchantWithDetails[]> {
     // Check if product exists first?
     const product = await this.productRepository.findById(productId.toString());
@@ -230,7 +231,7 @@ export class ProductService {
   // Keys every requested id (empty array when no rows).
   async getMerchantsGroupedByProductId(
     productIds: number[],
-    region: string = "CA",
+    region: Region = DEFAULT_REGION,
   ): Promise<Record<string, ProductMerchantWithDetails[]>> {
     const unique = [...new Set(productIds)].filter(
       (id) => Number.isFinite(id) && id > 0,

@@ -1,5 +1,6 @@
 "use client";
 
+import type { Region } from "@/lib/region";
 import { useRegion } from "@/components/RegionProvider";
 
 import { useEffect, useState } from "react";
@@ -30,7 +31,7 @@ export default function CreatedRoutinesPage() {
   const [error, setError] = useState("");
   const [retryCount, setRetryCount] = useState(0);
   const [isListView, setIsListView] = useState(false);
-  const [regionalPrices, setRegionalPrices] = useState<{ region: "CA" | "US"; prices: Record<number, { total: number; priced: number; missing: number }> } | null>(null);
+  const [regionalPrices, setRegionalPrices] = useState<{ region: Region; prices: Record<number, { total: number; priced: number; missing: number }> } | null>(null);
 
   useEffect(() => {
     if (isPending || sessionError || !userId) return;

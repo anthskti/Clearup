@@ -1,3 +1,4 @@
+import { parseRegionQuery, REGION_QUERY_ERROR } from "../lib/region";
 import { Request, Response } from "express";
 import { RoutineService } from "../services/RoutineService";
 import PAGINATION from "../config/pagination";
@@ -116,8 +117,8 @@ export class RoutineController {
   // GET /api/routines/admin/featured
   async getFeaturedRoutines(req: Request, res: Response): Promise<void> {
     try {
-      const region = req.query.region === undefined ? "CA" : req.query.region;
-      if (region !== "CA" && region !== "US") { res.status(400).json({ error: "region must be CA or US" }); return; }
+      const region = parseRegionQuery(req.query.region);
+      if (region === undefined) { res.status(400).json({ error: REGION_QUERY_ERROR }); return; }
       const featuredRoutines = await this.routineService.getFeaturedRoutines(region);
       res.json(featuredRoutines);
     } catch (error: unknown) {
@@ -133,8 +134,8 @@ export class RoutineController {
       return;
     }
     try {
-      const region = req.query.region === undefined ? "CA" : req.query.region;
-      if (region !== "CA" && region !== "US") { res.status(400).json({ error: "region must be CA or US" }); return; }
+      const region = parseRegionQuery(req.query.region);
+      if (region === undefined) { res.status(400).json({ error: REGION_QUERY_ERROR }); return; }
       const candidate = await this.routineService.getFeaturedCandidate(routineId, region);
       if (!candidate) {
         res.status(404).json({ error: "Routine not found" });
@@ -178,8 +179,8 @@ export class RoutineController {
   // GET /api/routines/featured (public — landing page)
   async getPublicFeaturedRoutines(req: Request, res: Response): Promise<void> {
     try {
-      const region = req.query.region === undefined ? "CA" : req.query.region;
-      if (region !== "CA" && region !== "US") { res.status(400).json({ error: "region must be CA or US" }); return; }
+      const region = parseRegionQuery(req.query.region);
+      if (region === undefined) { res.status(400).json({ error: REGION_QUERY_ERROR }); return; }
       const featuredRoutines = await this.routineService.getFeaturedRoutines(region);
       res.json(featuredRoutines);
     } catch (error: unknown) {
@@ -225,8 +226,8 @@ export class RoutineController {
       const tags = sanitizeSkinTypeTags(tagPieces);
 
       const maxRaw = req.query.maxPrice;
-      const region = req.query.region === undefined ? "CA" : req.query.region;
-      if (region !== "CA" && region !== "US") { res.status(400).json({ error: "region must be CA or US" }); return; }
+      const region = parseRegionQuery(req.query.region);
+      if (region === undefined) { res.status(400).json({ error: REGION_QUERY_ERROR }); return; }
       let maxPrice: number | undefined;
       if (maxRaw !== undefined && String(maxRaw).trim() !== "") {
         const n = parseFloat(String(maxRaw));

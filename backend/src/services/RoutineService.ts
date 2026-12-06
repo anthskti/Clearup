@@ -1,3 +1,4 @@
+import { DEFAULT_REGION, type Region } from "../lib/region";
 import { RoutineRepository } from "../repositories/RoutineRepository";
 import { RoutineProductRepository } from "../repositories/RoutineProductRepository";
 import { ProductRepository } from "../repositories/ProductRepository";
@@ -157,7 +158,7 @@ export class RoutineService {
   }
 
   // GET featured routines
-  async getFeaturedRoutines(region: "CA" | "US" = "CA"): Promise<FeaturedRoutineView[]> {
+  async getFeaturedRoutines(region: Region = DEFAULT_REGION): Promise<FeaturedRoutineView[]> {
     const featuredEntries = await this.routineRepository.getFeaturedEntries(20); // 20 sets the limit
     const routineIds = featuredEntries.map((entry) => Number(entry.routineId));
     const routines = await this.routineRepository.findManyByIds(routineIds);
@@ -190,7 +191,7 @@ export class RoutineService {
       .filter(Boolean) as FeaturedRoutineView[];
   }
 
-  async getFeaturedCandidate(routineId: number, region: "CA" | "US" = "CA"): Promise<FeaturedRoutineCandidate | null> {
+  async getFeaturedCandidate(routineId: number, region: Region = DEFAULT_REGION): Promise<FeaturedRoutineCandidate | null> {
     const routine = await this.routineRepository.findById(String(routineId));
     if (!routine) return null;
     const [imageMap, priceMap] = await Promise.all([
@@ -223,7 +224,7 @@ export class RoutineService {
     tags: SkinType[];
     minPrice?: number;
     maxPrice?: number;
-    region?: "CA" | "US";
+    region?: Region;
   }): Promise<GuideRoutinePage> {
     return this.routineRepository.findGuidesPublic(options);
   }

@@ -1,3 +1,4 @@
+import { DEFAULT_REGION, currencyForRegion, type Region } from "../lib/region";
 // Translates storage format to application format
 
 import RoutineModel from "../models/Routine";
@@ -329,11 +330,11 @@ export class RoutineRepository {
   }
 
   async findRegionalRoutineTotals(
-    routineIds: number[], region: "CA" | "US",
+    routineIds: number[], region: Region,
   ): Promise<Map<number, { total: number; pricedProducts: number; totalProducts: number }>> {
     const map = new Map<number, { total: number; pricedProducts: number; totalProducts: number }>();
     if (!routineIds.length) return map;
-    const currency = region === "US" ? "USD" : "CAD";
+    const currency = currencyForRegion(region);
     const rows = await sequelize.query(
       `SELECT rp."routineId" AS "routineId",
         COALESCE(SUM((SELECT MIN(pm.price) FROM product_merchants pm WHERE pm."productId" = p.id AND pm.region = :region AND pm.currency = :currency AND pm.price IS NOT NULL)), 0)::float AS total,
@@ -360,11 +361,11 @@ export class RoutineRepository {
     tags: SkinType[];
     minPrice?: number;
     maxPrice?: number;
-    region?: "CA" | "US";
+    region?: Region;
   }): Promise<GuideRoutinePage> {
     const { limit, offset, tags, minPrice, maxPrice } = options;
-    const region = options.region ?? "CA";
-    const currency = region === "US" ? "USD" : "CAD";
+    const region = options.region ?? DEFAULT_REGION;
+    const currency = currencyForRegion(region);
 
     const tagsClause =
       tags.length > 0

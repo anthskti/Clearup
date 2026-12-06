@@ -1,3 +1,4 @@
+import { DEFAULT_REGION, isRegion, currencyForRegion, type Region, type Currency } from "../lib/region";
 import { ProductRepository } from "../repositories/ProductRepository";
 import { ProductMerchantRepository } from "../repositories/ProductMerchantRepository";
 import { MerchantRepository } from "../repositories/MerchantRepository";
@@ -40,11 +41,10 @@ export class ProductImportService {
     this.routineProductRepository = new RoutineProductRepository();
   }
 
-  private parseOfferRegion(row: Record<string, string>): { region: "CA" | "US"; currency: "CAD" | "USD" } | undefined {
+  private parseOfferRegion(row: Record<string, string>): { region: Region; currency: Currency } | undefined {
     const region = row.region?.trim().toUpperCase();
     const currency = row.currency?.trim().toUpperCase();
-    if (region === "CA" && currency === "CAD") return { region, currency };
-    if (region === "US" && currency === "USD") return { region, currency };
+    if (isRegion(region) && currency === currencyForRegion(region)) return { region, currency };
     return undefined;
   }
 
@@ -217,7 +217,7 @@ export class ProductImportService {
             // The current product scraper exports Canadian prices without market columns.
             // Keep explicit market values strict; only an omitted pair defaults to CA/CAD.
             const offerRegion = !row.region?.trim() && !row.currency?.trim()
-              ? { region: "CA" as const, currency: "CAD" as const }
+              ? { region: DEFAULT_REGION, currency: currencyForRegion(DEFAULT_REGION) }
               : this.parseOfferRegion(row);
             const validatedOfferPrice = offerRegion ? parseOfferPrice(row.price, offerRegion.currency) : undefined;
             const rawStore = row.merchant?.trim().toLowerCase();
@@ -603,7 +603,7 @@ export class ProductImportService {
     return normalized === "amazon.ca" || normalized === "amazon.com" ? "Amazon" : name;
   }
 
-  private amazonDomainMismatch(website: string | undefined, region: { region: "CA" | "US" } | undefined): boolean {
+  private amazonDomainMismatch(website: string | undefined, region: { region: Region } | undefined): boolean {
     if (!website || !region) return false;
     let hostname = "";
     try { hostname = new URL(website).hostname.toLowerCase(); } catch { return false; }
