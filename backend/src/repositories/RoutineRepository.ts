@@ -25,6 +25,36 @@ import { normalizeImageUrls } from "../lib/csvProductImport";
 import type { SkinType } from "../types/product";
 import sequelize from "../db";
 
+interface RegionalRoutineTotals {
+  total: number;
+  pricedProducts: number;
+  totalProducts: number;
+}
+
+// Reduce offers to one price per product before joining routine items, so multiple
+// retailers never multiply a product's contribution to the routine total.
+const REGIONAL_ROUTINE_TOTALS_CTE = `
+  WITH regional_product_prices AS (
+    SELECT "productId", MIN(price) AS price
+    FROM product_merchants
+    WHERE region = :region
+      AND currency = :currency
+      AND price IS NOT NULL
+    GROUP BY "productId"
+  ),
+  regional_routine_totals AS (
+    SELECT
+      rp."routineId",
+      COALESCE(SUM(prices.price), 0)::float AS total,
+      COUNT(prices.price)::int AS "pricedProducts",
+      COUNT(*)::int AS "totalProducts"
+    FROM routine_products rp
+    INNER JOIN products p ON p.id = rp."productId"
+    LEFT JOIN regional_product_prices prices ON prices."productId" = p.id
+    GROUP BY rp."routineId"
+  )
+`;
+
 export class RoutineRepository {
   async countAll(): Promise<number> {
     return RoutineModel.count();
@@ -330,28 +360,31 @@ export class RoutineRepository {
   }
 
   async findRegionalRoutineTotals(
-    routineIds: number[], region: Region,
-  ): Promise<Map<number, { total: number; pricedProducts: number; totalProducts: number }>> {
-    const map = new Map<number, { total: number; pricedProducts: number; totalProducts: number }>();
-    if (!routineIds.length) return map;
-    const currency = currencyForRegion(region);
-    const rows = await sequelize.query(
-      `SELECT rp."routineId" AS "routineId",
-        COALESCE(SUM((SELECT MIN(pm.price) FROM product_merchants pm WHERE pm."productId" = p.id AND pm.region = :region AND pm.currency = :currency AND pm.price IS NOT NULL)), 0)::float AS total,
-        COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM product_merchants pm WHERE pm."productId" = p.id AND pm.region = :region AND pm.currency = :currency AND pm.price IS NOT NULL))::int AS "pricedProducts",
-        COUNT(*)::int AS "totalProducts"
-      FROM routine_products rp INNER JOIN products p ON p.id = rp."productId"
-      WHERE rp."routineId" IN (:routineIds) GROUP BY rp."routineId"`,
-      { replacements: { routineIds, region, currency }, type: QueryTypes.SELECT },
-    ) as { routineId: number; total: number; pricedProducts: number; totalProducts: number }[];
-    for (const row of rows) map.set(Number(row.routineId), {
-      total: Number(row.total) || 0,
-      pricedProducts: Number(row.pricedProducts) || 0,
-      totalProducts: Number(row.totalProducts) || 0,
-    });
-    return map;
-  }
+    routineIds: number[],
+    region: Region,
+  ): Promise<Map<number, RegionalRoutineTotals>> {
+    const totals = new Map<number, RegionalRoutineTotals>();
+    if (!routineIds.length) return totals;
 
+    const rows = await sequelize.query<RegionalRoutineTotals & { routineId: number }>(
+      `${REGIONAL_ROUTINE_TOTALS_CTE}
+      SELECT "routineId", total, "pricedProducts", "totalProducts"
+      FROM regional_routine_totals
+      WHERE "routineId" IN (:routineIds)`,
+      {
+        replacements: { routineIds, region, currency: currencyForRegion(region) },
+        type: QueryTypes.SELECT,
+      },
+    );
+    for (const row of rows) {
+      totals.set(Number(row.routineId), {
+        total: Number(row.total) || 0,
+        pricedProducts: Number(row.pricedProducts) || 0,
+        totalProducts: Number(row.totalProducts) || 0,
+      });
+    }
+    return totals;
+  }
 
   // Public guides: only routines whose owner exists in `user` (registered accounts).
   // Stable newest-first order with optional tag and total-price filters.
@@ -374,71 +407,52 @@ export class RoutineRepository {
             .join(",")}]::varchar[]`
         : "";
 
-    const routineTotalSql = `(
-      SELECT COALESCE(SUM((SELECT MIN(pm.price) FROM product_merchants pm WHERE pm."productId" = p.id AND pm.region = '${region}' AND pm.currency = '${currency}' AND pm.price IS NOT NULL)), 0)
-      FROM routine_products rp
-      INNER JOIN products p ON p.id = rp."productId"
-      WHERE rp."routineId" = r.id
-    )`;
-    const completeRoutineClause = `AND NOT EXISTS (SELECT 1 FROM routine_products missing_rp INNER JOIN products missing_p ON missing_p.id = missing_rp."productId" WHERE missing_rp."routineId" = r.id AND NOT EXISTS (SELECT 1 FROM product_merchants pm WHERE pm."productId" = missing_p.id AND pm.region = '${region}' AND pm.currency = '${currency}' AND pm.price IS NOT NULL))`;
+    const hasMinPrice = minPrice !== undefined && Number.isFinite(minPrice) && minPrice > 0;
+    const hasMaxPrice = maxPrice !== undefined && Number.isFinite(maxPrice) && maxPrice >= 0;
 
-    const minPriceClause =
-      minPrice !== undefined &&
-      Number.isFinite(minPrice) &&
-      minPrice > 0
-        ? `${completeRoutineClause} AND ${routineTotalSql} >= :minPrice`
-        : "";
+    // Price filters require a complete total. Empty routines retain their zero total.
+    const completeRoutineClause = hasMinPrice || hasMaxPrice
+      ? 'AND COALESCE(totals."pricedProducts", 0) = COALESCE(totals."totalProducts", 0)'
+      : "";
+    const minPriceClause = hasMinPrice ? "AND COALESCE(totals.total, 0) >= :minPrice" : "";
+    const maxPriceClause = hasMaxPrice ? "AND COALESCE(totals.total, 0) <= :maxPrice" : "";
 
-    const maxPriceClause =
-      maxPrice !== undefined &&
-      Number.isFinite(maxPrice) &&
-      maxPrice >= 0
-        ? `${completeRoutineClause} AND ${routineTotalSql} <= :maxPrice`
-        : "";
-
-    const filterReplacements: Record<string, unknown> = {};
-    if (minPriceClause) {
-      filterReplacements.minPrice = minPrice;
-    }
-    if (maxPriceClause) {
-      filterReplacements.maxPrice = maxPrice;
-    }
+    const filterReplacements = {
+      region,
+      currency,
+      ...(hasMinPrice ? { minPrice } : {}),
+      ...(hasMaxPrice ? { maxPrice } : {}),
+    };
     const replacements = { ...filterReplacements, limit, offset };
 
-    const countRows = (await sequelize.query(
-      `
-      SELECT COUNT(*) AS total
+    // Count and page queries share exactly the same pricing and eligibility rules.
+    const eligibleRoutinesSql = `
       FROM routines r
       INNER JOIN "user" u ON u.id = r."userId"
+      LEFT JOIN regional_routine_totals totals ON totals."routineId" = r.id
       WHERE 1 = 1
       ${tagsClause}
+      ${completeRoutineClause}
       ${minPriceClause}
       ${maxPriceClause}
-      `,
-      {
-        replacements: filterReplacements,
-        type: QueryTypes.SELECT,
-      },
-    )) as { total: number | string }[];
+    `;
+
+    const countRows = await sequelize.query<{ total: number | string }>(
+      `${REGIONAL_ROUTINE_TOTALS_CTE}
+      SELECT COUNT(*) AS total
+      ${eligibleRoutinesSql}`,
+      { replacements: filterReplacements, type: QueryTypes.SELECT },
+    );
     const total = Number(countRows[0]?.total) || 0;
 
-    const idRows = (await sequelize.query(
-      `
+    const idRows = await sequelize.query<{ id: number }>(
+      `${REGIONAL_ROUTINE_TOTALS_CTE}
       SELECT r.id
-      FROM routines r
-      INNER JOIN "user" u ON u.id = r."userId"
-      WHERE 1 = 1
-      ${tagsClause}
-      ${minPriceClause}
-      ${maxPriceClause}
+      ${eligibleRoutinesSql}
       ORDER BY r."createdAt" DESC, r.id DESC
-      LIMIT :limit OFFSET :offset
-      `,
-      {
-        replacements,
-        type: QueryTypes.SELECT,
-      },
-    )) as { id: number }[];
+      LIMIT :limit OFFSET :offset`,
+      { replacements, type: QueryTypes.SELECT },
+    );
 
     const orderedIds = idRows.map((row) => row.id);
     if (!orderedIds.length) {
