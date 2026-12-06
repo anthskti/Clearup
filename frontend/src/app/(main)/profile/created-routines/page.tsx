@@ -18,8 +18,7 @@ import { AuthSessionUnavailable } from "@/components/AuthSessionUnavailable";
 import { getSessionRetryAt, isTemporaryAuthError } from "@/lib/auth-retry";
 import { getMyRoutines } from "@/lib/routines";
 import type { RoutineWithProducts } from "@/types/routine";
-import { getCatalogMerchantOffersByProductIds } from "@/lib/catalogMerchantOffers";
-import { pickLowestPriceOffer } from "@/lib/products";
+import { loadRoutinePrices, type RoutinePriceSummary } from "@/lib/routinePricing";
 
 export default function CreatedRoutinesPage() {
   const { data: session, isPending, error: sessionError, refetch } = authClient.useSession();
@@ -31,7 +30,10 @@ export default function CreatedRoutinesPage() {
   const [error, setError] = useState("");
   const [retryCount, setRetryCount] = useState(0);
   const [isListView, setIsListView] = useState(false);
-  const [regionalPrices, setRegionalPrices] = useState<{ region: Region; prices: Record<number, { total: number; priced: number; missing: number }> } | null>(null);
+  const [regionalPrices, setRegionalPrices] = useState<{
+    region: Region;
+    prices: Record<number, RoutinePriceSummary>;
+  } | null>(null);
 
   useEffect(() => {
     if (isPending || sessionError || !userId) return;
@@ -55,25 +57,24 @@ export default function CreatedRoutinesPage() {
   }, [userId, isPending, sessionError, retryCount]);
 
   useEffect(() => {
-    const ids = [...new Set(routines.flatMap((routine) => (routine.products ?? []).map((item) => item.product?.id).filter((id): id is number => typeof id === "number" && Number.isSafeInteger(id) && id > 0)))];
-    if (!ids.length) return;
+    if (!routines.length) return;
     const controller = new AbortController();
-    void getCatalogMerchantOffersByProductIds(ids, { signal: controller.signal }, region).then(({ offers }) => {
-      if (controller.signal.aborted) return;
-      const next: Record<number, { total: number; priced: number; missing: number }> = {};
-      for (const routine of routines) {
-        const products = routine.products ?? [];
-        const prices = products.map((item) => {
-          const id = item.product?.id;
-          return id ? pickLowestPriceOffer(offers[id] ?? [])?.price ?? null : null;
-        });
-        const available = prices.filter((price): price is number => price !== null);
-        next[routine.id] = { total: available.reduce((sum, price) => sum + price, 0), priced: available.length, missing: products.length - available.length };
+
+    async function fetchPrices() {
+      try {
+        const prices = await loadRoutinePrices(routines, region, controller.signal);
+        // A region change or navigation cancels the previous request quietly.
+        if (prices === null || controller.signal.aborted) return;
+        setRegionalPrices({ region, prices });
+      } catch (error) {
+        console.error("Could not load routine prices", error);
       }
-      setRegionalPrices({ region, prices: next });
-    });
+    }
+
+    void fetchPrices();
     return () => controller.abort();
   }, [routines, region]);
+  // Hide the previous region's totals while the new prices load.
   const currentRegionalPrices = regionalPrices?.region === region ? regionalPrices.prices : {};
 
   useEffect(() => {

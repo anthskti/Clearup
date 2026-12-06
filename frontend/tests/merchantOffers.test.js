@@ -3,10 +3,12 @@
 // Happy path: fetch and reuse offers independently for Canada and the US.
 // Bad-response path: a 503 produces failed IDs instead of a cached empty offer list.
 // Failure/recovery path: manual retry succeeds; a 429 blocks requests until Retry-After expires.
+// Cancellation path: cancelled routine loads resolve quietly, ignore late responses, and stay retryable.
 // No real HTTP requests or database writes occur.
 // ------
 
 import { afterAll, afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
+import { loadRoutinePrices } from "../src/lib/routinePricing";
 import { getCatalogMerchantOffersByProductIds } from "../src/lib/catalogMerchantOffers";
 
 const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
@@ -75,4 +77,45 @@ test("rate limiting blocks new requests until Retry-After expires", async () => 
   const retried = await getCatalogMerchantOffersByProductIds([900003], undefined, "CA");
   expect(retried.error).toBeNull();
   expect(retried.offers[900003][0].price).toBe(20);
+});
+
+// ------ Cancellation: no stale prices or rejected background loads ------
+function routineWithProduct(id) {
+  return [{ id: 1, products: [{ product: { id } }] }];
+}
+
+test("a routine price load cancelled before starting makes no request", async () => {
+  const controller = new AbortController();
+  controller.abort();
+  const fetch = mock();
+  globalThis.fetch = fetch;
+  expect(await loadRoutinePrices(routineWithProduct(900004), "CA", controller.signal)).toBeNull();
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+test("an in-flight routine load cancels quietly and can be retried", async () => {
+  const controller = new AbortController();
+  globalThis.fetch = mock((_url, { signal }) => new Promise((_resolve, reject) => {
+    signal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
+  }));
+  const pending = loadRoutinePrices(routineWithProduct(900005), "CA", controller.signal);
+  controller.abort();
+  expect(await pending).toBeNull();
+
+  globalThis.fetch = mock(async () => response(900005, "CA"));
+  expect(await loadRoutinePrices(routineWithProduct(900005), "CA", new AbortController().signal))
+    .toEqual({ 1: { total: 20, priced: 1, missing: 0 } });
+});
+
+test("a cancelled Canadian response cannot replace a newer US result", async () => {
+  const controller = new AbortController();
+  let finishCanadianRequest;
+  globalThis.fetch = mock(() => new Promise((resolve) => { finishCanadianRequest = resolve; }));
+  const pending = loadRoutinePrices(routineWithProduct(900006), "CA", controller.signal);
+  controller.abort();
+  globalThis.fetch = mock(async () => response(900006, "US"));
+  const current = await loadRoutinePrices(routineWithProduct(900006), "US", new AbortController().signal);
+  expect(current).toEqual({ 1: { total: 15, priced: 1, missing: 0 } });
+  finishCanadianRequest(response(900006, "CA"));
+  expect(await pending).toBeNull();
 });
