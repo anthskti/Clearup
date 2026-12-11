@@ -1,4 +1,4 @@
-# ClearUp product roadmap
+# Clearup product roadmap
 
 Planning draft — December 1, 2026. No feature implementation is approved by this document.
 
@@ -6,7 +6,7 @@ Planning draft — December 1, 2026. No feature implementation is approved by th
 
 Build toward **“Find a routine you understand, learn from real experiences, and compare where to buy it.”** This connects the existing catalog, builder, community routines, and merchant offers to a plausible business model.
 
-Product input is necessary infrastructure. By itself, a larger catalog is an uncertain reason to choose ClearUp. My recommendation is to make a smaller, reliable catalog useful from discovery through purchase before expanding into a full social network. This is a product hypothesis, not a claim that we have validated demand or surveyed every competitor.
+Product input is necessary infrastructure. By itself, a larger catalog is an uncertain reason to choose Clearup. My recommendation is to make a smaller, reliable catalog useful from discovery through purchase before expanding into a full social network. This is a product hypothesis, not a claim that we have validated demand or surveyed every competitor.
 
 The strongest proposed distinction is the connection between structured routines, contextual experiences, and merchant comparison. A generic feed or chatbot would be easier to add than to make compelling. Feature count also does not make the application complete: freshness, trust, repeat usage, and moderation remain ongoing work.
 
@@ -16,21 +16,21 @@ Assumptions: one primary developer; limited moderation capacity; affiliate reven
 
 Effort is relative to this repo, not a delivery estimate. Order balances usefulness, revenue learning, dependencies, and ongoing workload.
 
-| Rank | Feature | First useful release | Effort / continuing cost | Reason |
-| --- | --- | --- | --- | --- |
-| 1 | Affiliate purchasing foundation | One approved merchant, clear disclosure, valid tracked links, aggregate click measurement | Medium / partner and price upkeep | Tests the stated business goal using existing offers |
-| 2 | Product sorting | Price ascending/descending; rating once its source is clear | Small–medium / offer freshness | Immediate improvement to catalog decisions |
-| 3 | Managed product reviews | One 1–5 rating plus text per account/product; approval queue | Medium / recurring moderation | Adds useful context and supports trustworthy local ratings |
-| 4 | Public profiles and routine stories | Public bio/routines, chronological posts, product/routine links, one image | Large / moderation and storage | Builds on routines and reviews; gives users something meaningful to share |
-| 5 | Evidence-backed routine cautions | A small reviewed set of ingredient cautions in the builder | Medium–large / expert review | Potentially distinctive, but accuracy depends on data and careful claims |
-| 6 | Catalog-grounded AI assistance | Product Q&A, then constrained recommendations | Medium–large / inference and evaluation | Benefits from the structured data and trust work above |
+| Rank | Feature                             | First useful release                                                                      | Effort / continuing cost                | Reason                                                                    |
+| ---- | ----------------------------------- | ----------------------------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------- |
+| 1    | Affiliate purchasing foundation     | One approved merchant, clear disclosure, valid tracked links, aggregate click measurement | Medium / partner and price upkeep       | Tests the stated business goal using existing offers                      |
+| 2    | Product sorting                     | Price ascending/descending; rating once its source is clear                               | Small–medium / offer freshness          | Immediate improvement to catalog decisions                                |
+| 3    | Managed product reviews             | One 1–5 rating plus text per account/product; approval queue                              | Medium / recurring moderation           | Adds useful context and supports trustworthy local ratings                |
+| 4    | Public profiles and routine stories | Public bio/routines, chronological posts, product/routine links, one image                | Large / moderation and storage          | Builds on routines and reviews; gives users something meaningful to share |
+| 5    | Evidence-backed routine cautions    | A small reviewed set of ingredient cautions in the builder                                | Medium–large / expert review            | Potentially distinctive, but accuracy depends on data and careful claims  |
+| 6    | Catalog-grounded AI assistance      | Product Q&A, then constrained recommendations                                             | Medium–large / inference and evaluation | Benefits from the structured data and trust work above                    |
 
 Dependency exceptions: affiliate applications can begin while sorting is built. Ingredient normalization and expert review can start early; move cautions ahead of social stories if builder research shows that confusion is the main problem. Rating sorting need not wait for native reviews if existing ratings have an identifiable, consistently usable source.
 
 ## What already exists
 
 - Catalog filters and server pagination; listing queries order by name and ID in `backend/src/repositories/productRepository.ts`.
-- Product `averageRating` and `reviewCount` fields, already displayed on product pages. Their presence does **not** establish that they represent ClearUp reviews. Trace import/source ownership before adding another aggregate.
+- Product `averageRating` and `reviewCount` fields, already displayed on product pages. Their presence does **not** establish that they represent Clearup reviews. Trace import/source ownership before adding another aggregate.
 - Merchant offers with URL, price, stock, shipping text, and `lastUpdated`. `frontend/src/lib/products.ts` chooses the lowest finite price; the offer model has no explicit currency. A global price comparison needs stronger semantics.
 - Routine sharing, community discovery, per-product AM/PM notes, and account profile/preferences pages.
 - Working avatar uploads using existing R2 storage and image validation. Reuse the approach for posts, with separate limits and moderation; a 256px avatar pipeline is not sufficient for story images.
@@ -56,7 +56,7 @@ Propose `sort=name_asc|price_asc|price_desc|rating_desc` on catalog listing endp
 
 Define price as the cheapest eligible offer in the selected market/currency. Exclude unknown prices and unavailable offers; place products without eligible prices last in both directions. Define stale-offer handling and display its basis. Say whether shipping/tax is excluded. Avoid comparing different sizes as equivalent value. Establish currency from verified source data; do not assign an assumed currency to historical prices. If all usable offers are verified to share one currency, ship that restricted comparison first without adding foreign exchange infrastructure.
 
-Trace existing rating provenance. Label retailer ratings separately from ClearUp ratings; do not combine averages without compatible source counts and usage rights. For local ratings, use published reviews only, display counts, place unrated products last, and use review count as a tie-breaker before ID. Add a minimum-count filter later if sparse ratings make rankings unhelpful.
+Trace existing rating provenance. Label retailer ratings separately from Clearup ratings; do not combine averages without compatible source counts and usage rights. For local ratings, use published reviews only, display counts, place unrated products last, and use review count as a tie-breaker before ID. Add a minimum-count filter later if sparse ratings make rankings unhelpful.
 
 Files: `backend/src/{routes/productRoutes.ts,controllers/productController.ts,services/ProductService.ts,repositories/productRepository.ts,lib/productFilterQuery.ts,types/product.ts}`; frontend `lib/{products,productCatalogUrl,productListFilters}.ts`, product/filter types, and `components/products/ProductListClient.tsx` plus filter controls. Return the same effective price/rating basis used for sorting so cards and order agree. Currency/source fields require a migration if absent.
 
@@ -96,7 +96,7 @@ Start with “Ask about this product,” supplied with catalog facts and approve
 
 Propose authenticated `POST /api/assistant` behind the existing mutation header, with bounded messages/context, per-user and global quotas, timeouts, a real application spend ceiling, and a feature switch. Keep API keys server-side, treat reviews/product text as untrusted input, minimize logging, and avoid storing chats initially. Add a backend controller/service with a small provider adapter and a frontend API client/chat panel. Ask before any new dependency.
 
-Launch gates include intended audience and permitted scope: [Gemini API terms](https://aistudio.google.com/docs/terms) restrict under-18 access and medical advice, and describe different unpaid-service data handling. Keep the feature to catalog education/shopping; resolve provider suitability before exposing it to ClearUp's audience. Evaluate missing facts, invented products, prompt injection, budget failures, and unsupported health claims against a fixed example set. Ship only if it improves decisions over filters and product pages.
+Launch gates include intended audience and permitted scope: [Gemini API terms](https://aistudio.google.com/docs/terms) restrict under-18 access and medical advice, and describe different unpaid-service data handling. Keep the feature to catalog education/shopping; resolve provider suitability before exposing it to Clearup's audience. Evaluate missing facts, invented products, prompt injection, budget failures, and unsupported health claims against a fixed example set. Ship only if it improves decisions over filters and product pages.
 
 ## What would demonstrate progress?
 

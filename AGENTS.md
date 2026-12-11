@@ -1,4 +1,6 @@
-# ClearUp — Agent Context
+# Clearup — Agent Context
+
+Use **Clearup** as the product name in prose, documentation, and UI copy.
 
 Skincare organizer: browse a product catalog, compare merchant prices, build and share routines.
 Two independent bun packages in one repo (no workspace tooling): run all commands from inside the package directory.

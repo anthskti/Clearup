@@ -328,14 +328,12 @@ export const addMerchantByProductId = async (
     stock: boolean;
     shipping: string;
     region: Region;
-    currency: "CAD" | "USD";
   },
 ): Promise<Product> => {
   const res = await fetch(`${API_URL}/api/products/id/${id}/merchants`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    cache: "no-store",
+    headers: mutationHeaders({ "Content-Type": "application/json" }),
     credentials: "include",
     body: JSON.stringify(merchantData),
   });

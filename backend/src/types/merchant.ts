@@ -1,3 +1,4 @@
+import type { Region } from "../lib/region";
 import { Product } from "./product";
 export interface Merchant {
   id: number;
@@ -13,7 +14,6 @@ export interface ProductMerchant {
   productId: number;
   merchantId: number;
   region: string | null;
-  currency: string | null;
   website: string;
   price: number | null;
   stock: boolean;
@@ -21,14 +21,15 @@ export interface ProductMerchant {
   lastUpdated: Date;
 }
 
+// Offers are identified by market; currency is derived from the region.
 export type ProductMerchantWriteFields = Pick<
   ProductMerchant,
-  "productId" | "merchantId" | "region" | "currency" | "website" | "price" | "stock" | "shipping"
->;
+  "productId" | "merchantId" | "website" | "price" | "stock" | "shipping"
+> & { region: Region };
 export type CreateProductMerchantInput = ProductMerchantWriteFields;
 export type UpdateProductMerchantInput = Partial<
-  Pick<ProductMerchant, "website" | "price" | "stock" | "shipping" | "region" | "currency">
->;
+  Pick<ProductMerchant, "website" | "price" | "stock" | "shipping">
+> & { region: Region };
 
 export type ProductMerchantWithDetails = ProductMerchant & {
   merchant?: Pick<Merchant, "id" | "name" | "logo">;

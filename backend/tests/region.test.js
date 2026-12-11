@@ -5,7 +5,7 @@
 // Bad / failed: unsupported, malformed, and inherited object keys are rejected.
 // ------------------------------------------------------------
 import { expect, test } from "bun:test";
-import { REGION_CONFIG, DEFAULT_REGION, currencyForRegion, isRegion, parseRegionQuery } from "../src/lib/region";
+import { REGION_CONFIG, DEFAULT_REGION, currencyForRegion, isRegion, parseRegionQuery, parseOfferRegion } from "../src/lib/region";
 
 test("omitted query region defaults to Canada", () => {
   expect(DEFAULT_REGION).toBe("CA");
@@ -24,3 +24,16 @@ test.each(["UK", "ca", "", null, ["CA", "US"], { region: "CA" }, "toString", "__
     expect(parseRegionQuery(value)).toBeUndefined();
   },
 );
+
+// ------ Offer regions: validate optional CSV currency without storing it ------
+test.each([["CA", "CAD"], ["US", "USD"]])("keeps %s as the only offer field while validating CSV currency", (region, currency) => {
+  expect(parseOfferRegion(region)).toEqual({ region });
+  expect(parseOfferRegion(region, currency)).toEqual({ region });
+});
+
+test.each([
+  ["CA", "USD"], ["US", "CAD"], ["CA", null], ["CA", 123],
+  ["CA", ["CAD"]], ["CA", {}], ["CA", ""], ["UK", undefined], [undefined, "CAD"],
+])("rejects invalid offer market %j / %j", (region, currency) => {
+  expect(parseOfferRegion(region, currency)).toBeUndefined();
+});

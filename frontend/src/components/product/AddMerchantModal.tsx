@@ -77,7 +77,6 @@ export default function AddMerchantModal({
         stock: inStock,
         shipping: shippingInfo,
         region,
-        currency: currencyForRegion(region),
       });
 
       // Refresh page data and close

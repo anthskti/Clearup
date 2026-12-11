@@ -21,3 +21,11 @@ export function parseRegionQuery(value: unknown): Region | undefined {
 export function currencyForRegion(region: Region): Currency {
   return REGION_CONFIG[region].currency;
 }
+
+// CSV imports may include a currency for validation; only the region is stored.
+export function parseOfferRegion(region: unknown, suppliedCurrency?: unknown): { region: Region } | undefined {
+  if (!isRegion(region)) return undefined;
+  const currency = currencyForRegion(region);
+  if (suppliedCurrency !== undefined && suppliedCurrency !== currency) return undefined;
+  return { region };
+}

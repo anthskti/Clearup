@@ -9,7 +9,6 @@ export interface ProductMerchant {
   productId: number;
   merchantId: number;
   region: string | null;
-  currency: string | null;
   website: string;
   price: number | null;
   stock: boolean;

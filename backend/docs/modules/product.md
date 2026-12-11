@@ -22,7 +22,7 @@ The controller validates catalog pagination through `lib/productPagination.ts` b
 - Product Repository (`ProductRepository.ts`): Executes CRUD operations for products. It also contains complex queries for category filtering and search functionality.
 - A Product's Merchant Repository (`ProductMerchantRepository.ts`): Handles database operations specific to merchant links, including updating prices and external vendor URLs for specific products.
 
-Product offers are region-classified as CA/CAD or US/USD. Historical rows stay unknown and are excluded from comparisons; no currency is inferred. Product initialization defaults to CA/CAD when both market fields are omitted or blank; explicit overrides require a valid pair. Offer and refresh imports require `region,currency`, match by product, merchant, and region, and report duplicate matches as conflicts. Currency prefixes (`$`, `CA`, `CA$`, `CAD`, `US$`, `USD`) are validated against the row currency. The scraper sentinel `price=-1` is stored as null. `products.price` remains historical catalog data and is not used as a merchant-price fallback or overwritten from mixed-currency offers.
+Product offers are region-classified as CA/CAD or US/USD. Historical rows stay unknown and are excluded from comparisons; no currency is inferred. Product initialization defaults to CA/CAD when both market fields are omitted or blank; an explicit region derives its currency. Optional currency values must match the region; currency without a region is rejected. Offer and refresh imports require `region` with optional matching `currency`, match by product, merchant, and region, and report duplicate matches as conflicts. Currency prefixes (`$`, `CA`, `CA$`, `CAD`, `US$`, `USD`) are validated against the row currency. The scraper sentinel `price=-1` is stored as null. `products.price` remains historical catalog data and is not used as a merchant-price fallback or overwritten from mixed-currency offers.
 
 ## Type Definitions
 
@@ -61,3 +61,7 @@ The HTTP communication layer. The controller is responsible for receiving client
 
 Product routes hold all the server/backend endpoints to Products.
 There are all the Admin Endpoints that requireAdmin to get to them, and the rest of the endpoints are standard CRUD endpoints available to any auth.
+
+Offer create/update API requests, stored rows, and responses use region only. Currency is mapped from region for display and CSV validation; optional CSV currency values are validated but never stored.
+
+Amazon market validation lives in `lib/merchantRegion.ts` and is enforced by the product/import services. Known `amazon.ca` and `amazon.com` URLs (including subdomains), and explicit CSV merchant aliases, must match the offer region. Manual updates validate the retained website when no replacement URL is supplied. Controllers translate mismatches to 400; repositories retain region-change and concurrent-write safeguards without duplicating domain rules.

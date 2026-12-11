@@ -18,7 +18,7 @@ let clock;
 Object.defineProperty(globalThis, "window", { configurable: true, value: {} });
 
 function response(id, region) {
-  return Response.json({ [id]: [{ id, productId: id, merchantId: 1, website: "https://example.com/product", price: region === "CA" ? 20 : 15, region, currency: region === "CA" ? "CAD" : "USD" }] });
+  return Response.json({ [id]: [{ id, productId: id, merchantId: 1, website: "https://example.com/product", price: region === "CA" ? 20 : 15, region }] });
 }
 
 // Advance between cases so an earlier cooldown cannot affect another test.

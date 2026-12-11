@@ -1,7 +1,7 @@
 {
   "name": "backend",
   "version": "1.0.0",
-  "description": "ClearUp API",
+  "description": "Clearup API",
   "license": "ISC",
   "main": "dist/index.js",
   "packageManager": "bun@1.2.0",

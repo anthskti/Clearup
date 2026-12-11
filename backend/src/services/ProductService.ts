@@ -1,3 +1,4 @@
+import { validateMerchantRegion } from "../lib/merchantRegion";
 import { DEFAULT_REGION, type Region } from "../lib/region";
 import { ProductRepository } from "../repositories/ProductRepository";
 import {
@@ -258,6 +259,7 @@ export class ProductService {
     productId: number,
     merchantData: Omit<CreateProductMerchantInput, "productId">,
   ): Promise<ProductMerchant> {
+    validateMerchantRegion(merchantData.website, merchantData.region);
     const product = await this.productRepository.findById(productId.toString());
     if (!product) {
       throw new Error("Product not found");
@@ -274,6 +276,10 @@ export class ProductService {
     productMerchantId: number,
     updates: UpdateProductMerchantInput,
   ): Promise<ProductMerchant | null> {
+    const existing = await this.productMerchantRepository.findById(productMerchantId);
+    if (!existing) return null;
+    // A price-only update must also validate the URL retained on the offer.
+    validateMerchantRegion(updates.website ?? existing.website, updates.region);
     const updatedMerchant = await this.productMerchantRepository.update(
       productMerchantId,
       updates,

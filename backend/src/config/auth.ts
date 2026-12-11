@@ -14,18 +14,19 @@ const trustedOrigins = process.env.TRUSTED_ORIGINS?.split(",")
   .filter(Boolean) ?? ["http://localhost:3000"];
 
 const frontendLoginErrorUrl = (() => {
-  const frontendOrigin = trustedOrigins
-    .map((origin) => {
-      try {
-        const url = new URL(origin);
-        return url.protocol === "http:" || url.protocol === "https:"
-          ? url.origin
-          : null;
-      } catch {
-        return null;
-      }
-    })
-    .find(Boolean) ?? "http://localhost:3000";
+  const frontendOrigin =
+    trustedOrigins
+      .map((origin) => {
+        try {
+          const url = new URL(origin);
+          return url.protocol === "http:" || url.protocol === "https:"
+            ? url.origin
+            : null;
+        } catch {
+          return null;
+        }
+      })
+      .find(Boolean) ?? "http://localhost:3000";
   return `${frontendOrigin}/login`;
 })();
 
@@ -35,17 +36,19 @@ function normalizePublicOrigin(raw: string | undefined): string | undefined {
   return s || undefined;
 }
 
-const authBaseURL =
-  normalizePublicOrigin(process.env.BETTER_AUTH_URL);
+const authBaseURL = normalizePublicOrigin(process.env.BETTER_AUTH_URL);
 
 // Always log once (Render may not set NODE_ENV=production; see deploy docs).
-logger.info({
+logger.info(
+  {
     event: "auth.bootstrap",
     nodeEnv: process.env.NODE_ENV ?? "(unset)",
     baseUrlConfigured: Boolean(authBaseURL),
     crossSiteCookies: process.env.BETTER_AUTH_CROSS_SITE_COOKIES === "1",
     database: usesCloudDatabase() ? "cloud(DATABASE_URL)" : "local(DB_*)",
-  }, "Auth configured");
+  },
+  "Auth configured",
+);
 
 const authDatabaseUrl = resolveDatabaseUrl();
 const authSsl = getPgSslConfig();
@@ -60,9 +63,11 @@ const authSsl = getPgSslConfig();
  * @see https://www.better-auth.com/docs/reference/errors/state_mismatch
  */
 const crossSiteCookies = process.env.BETTER_AUTH_CROSS_SITE_COOKIES === "1";
-const skipStateCookieCheck = process.env.BETTER_AUTH_SKIP_STATE_COOKIE_CHECK === "1";
+const skipStateCookieCheck =
+  process.env.BETTER_AUTH_SKIP_STATE_COOKIE_CHECK === "1";
 
-const cookieDomain = process.env.NODE_ENV === "production" ? ".clearup.skin" : undefined; // Set cookie domain for production
+const cookieDomain =
+  process.env.NODE_ENV === "production" ? ".clearup.skin" : undefined; // Set cookie domain for production
 
 export const auth = betterAuth({
   onAPIError: {
@@ -111,7 +116,7 @@ export const auth = betterAuth({
       // Fire-and-forget avoids timing side-channels; still log failures.
       void sendSesEmail({
         to: user.email,
-        subject: "Reset your ClearUp password",
+        subject: "Reset your Clearup password",
         text: `You requested a password reset.\n\nOpen this link (valid for a limited time):\n${url}\n\nIf you did not request this, ignore this email.`,
         html: `<p>You requested a password reset.</p><p><a href="${url}">Reset your password</a></p><p>If you did not request this, ignore this email.</p>`,
       }).catch((err) => reportError(err, { scope: "auth.reset_email" }));
@@ -121,7 +126,7 @@ export const auth = betterAuth({
     sendVerificationEmail: async ({ user, url }) => {
       void sendSesEmail({
         to: user.email,
-        subject: "Verify your ClearUp email",
+        subject: "Verify your Clearup email",
         text: `Verify your email address:\n${url}\n\nIf you did not create an account, ignore this email.`,
         html: `<p>Verify your email address:</p><p><a href="${url}">Confirm email</a></p><p>If you did not create an account, ignore this email.</p>`,
       }).catch((err) => reportError(err, { scope: "auth.verification_email" }));

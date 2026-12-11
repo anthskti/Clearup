@@ -1,4 +1,5 @@
-import { parseRegionQuery, REGION_QUERY_ERROR, isRegion, currencyForRegion } from "../lib/region";
+import { MerchantRegionMismatchError } from "../lib/merchantRegion";
+import { parseRegionQuery, REGION_QUERY_ERROR, parseOfferRegion } from "../lib/region";
 import { Request, Response } from "express";
 import { ProductService } from "../services/ProductService";
 import { MAX_PRODUCT_PAGE_SIZE, parseProductPagination } from "../lib/productPagination";
@@ -239,8 +240,8 @@ export class ProductController {
   // POST /api/id/:id/merchants
   async addMerchantByProductId(req: Request, res: Response): Promise<void> {
     try {
-      if (!isValidOfferRegion(req.body)) { res.status(400).json({ error: "region and currency must be CA/CAD or US/USD" }); return; }
-      if (amazonDomainMismatch(req.body.website, req.body.region)) { res.status(400).json({ error: "Amazon website domain does not match offer region" }); return; }
+      const offerRegion = parseOfferRegion(req.body?.region);
+      if (!offerRegion) { res.status(400).json({ error: "A valid region is required" }); return; }
       const productId = parseInt(req.params.id as string);
       const pm = await this.productService.addMerchantByProductId(
         productId,
@@ -250,13 +251,13 @@ export class ProductController {
           price: req.body.price,
           stock: req.body.stock,
           shipping: req.body.shipping,
-          region: req.body.region,
-          currency: req.body.currency,
+          region: offerRegion.region,
         },
       );
 
       res.status(201).json(pm);
     } catch (error: unknown) {
+      if (error instanceof MerchantRegionMismatchError) { res.status(400).json({ error: error.message }); return; }
       if (error instanceof Error && /regional offer|already exists/i.test(error.message)) { res.status(409).json({ error: error.message }); return; }
       handleInternalError(
         res,
@@ -269,8 +270,8 @@ export class ProductController {
   // PUT /api/product-merchant/:id
   async updateProductMerchant(req: Request, res: Response): Promise<void> {
     try {
-      if (!isValidOfferRegion(req.body)) { res.status(400).json({ error: "region and currency are required as CA/CAD or US/USD" }); return; }
-      if (req.body.website !== undefined && amazonDomainMismatch(req.body.website, req.body.region)) { res.status(400).json({ error: "Amazon website domain does not match offer region" }); return; }
+      const offerRegion = parseOfferRegion(req.body?.region);
+      if (!offerRegion) { res.status(400).json({ error: "A valid region is required" }); return; }
       const productMerchantId = parseInt(req.params.id as string);
       const pm = await this.productService.updateProductMerchant(
         productMerchantId,
@@ -279,8 +280,7 @@ export class ProductController {
           price: req.body.price,
           stock: req.body.stock,
           shipping: req.body.shipping,
-          region: req.body.region,
-          currency: req.body.currency,
+          region: offerRegion.region,
         },
       );
       if (!pm) {
@@ -290,8 +290,8 @@ export class ProductController {
 
       res.json(pm);
     } catch (error: unknown) {
-      if (error instanceof Error && error.message.startsWith("AMAZON_REGION_MISMATCH:")) {
-        res.status(400).json({ error: error.message.replace("AMAZON_REGION_MISMATCH: ", "") });
+      if (error instanceof MerchantRegionMismatchError) {
+        res.status(400).json({ error: error.message });
         return;
       }
       if (error instanceof Error && /regional offer|region is not supported|already exists/i.test(error.message)) {
@@ -427,24 +427,6 @@ export class ProductController {
       res.json({ run, issues });
     } catch (error: unknown) { handleInternalError(res, "ProductController.downloadImportReport", error); }
   }
-}
-
-function isValidOfferRegion(body: unknown): boolean {
-  if (!body || typeof body !== "object") return false;
-  const value = body as Record<string, unknown>;
-  return isRegion(value.region) && value.currency === currencyForRegion(value.region);
-}
-
-function amazonDomainMismatch(website: unknown, region: unknown): boolean {
-  if (typeof website !== "string") return false;
-  try {
-    const host = new URL(website).hostname.toLowerCase();
-    if (host === "amazon.ca" || host.endsWith(".amazon.ca")) return region !== "CA";
-    if (host === "amazon.com" || host.endsWith(".amazon.com")) return region !== "US";
-  } catch {
-    return false;
-  }
-  return false;
 }
 
 function parsePositiveId(value: unknown): number | null {

@@ -1,4 +1,4 @@
-import { DEFAULT_REGION, currencyForRegion, type Region } from "../lib/region";
+import { DEFAULT_REGION, type Region } from "../lib/region";
 // Translates storage format to application format
 
 import RoutineModel from "../models/Routine";
@@ -38,7 +38,6 @@ const REGIONAL_ROUTINE_TOTALS_CTE = `
     SELECT "productId", MIN(price) AS price
     FROM product_merchants
     WHERE region = :region
-      AND currency = :currency
       AND price IS NOT NULL
     GROUP BY "productId"
   ),
@@ -372,7 +371,7 @@ export class RoutineRepository {
       FROM regional_routine_totals
       WHERE "routineId" IN (:routineIds)`,
       {
-        replacements: { routineIds, region, currency: currencyForRegion(region) },
+        replacements: { routineIds, region },
         type: QueryTypes.SELECT,
       },
     );
@@ -398,7 +397,6 @@ export class RoutineRepository {
   }): Promise<GuideRoutinePage> {
     const { limit, offset, tags, minPrice, maxPrice } = options;
     const region = options.region ?? DEFAULT_REGION;
-    const currency = currencyForRegion(region);
 
     const tagsClause =
       tags.length > 0
@@ -419,7 +417,6 @@ export class RoutineRepository {
 
     const filterReplacements = {
       region,
-      currency,
       ...(hasMinPrice ? { minPrice } : {}),
       ...(hasMaxPrice ? { maxPrice } : {}),
     };
