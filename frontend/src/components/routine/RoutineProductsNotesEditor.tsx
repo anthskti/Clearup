@@ -62,6 +62,7 @@ function buildNoteUpdates(
 
   const junctionByProductId = new Map<number, RoutineProductWithDetails>();
   for (const rp of initialProducts) {
+    if (rp.productId === null) continue;
     if (!junctionByProductId.has(rp.productId)) {
       junctionByProductId.set(rp.productId, rp);
     }
@@ -139,7 +140,7 @@ export default function RoutineUsageNotesEditor({
       { name: string; brand: string; category: ProductCategory }
     >();
     for (const rp of initialProducts) {
-      if (!rp.product || map.has(rp.productId)) continue;
+      if (rp.productId === null || !rp.product || map.has(rp.productId)) continue;
       map.set(rp.productId, {
         name: rp.product.name,
         brand: rp.product.brand,

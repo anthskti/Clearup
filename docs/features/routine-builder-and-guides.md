@@ -11,7 +11,7 @@ User 1──* Routine *──* Product
 ```
 
 - **`Routine`** — `name`, `description` (often JSON notes), `userId`, `skinTypeTags[]`.
-- **`RoutineProduct`** — links a product into a routine; prices can be resolved live via merchant offers when viewing.
+- **`RoutineProduct`** — links a catalog product or stores a custom item's brand/name, category, and optional user-entered price/currency. Catalog prices are resolved live via merchant offers. Custom price display and inclusion in totals follow with the custom-item UI.
 - **`featured_routines`** — admin-curated subset surfaced on the home page (`FeaturedRoutine` model).
 
 Deleting a user cascades to their routines.
@@ -33,6 +33,8 @@ The builder is primarily **client-side** until the user saves:
 Skin type tags on save use `RoutineSkinTypeTagPicker` and are stored on the routine record.
 
 After save, users get a shareable URL: `/routine/[id]`.
+
+The bulk-create API also accepts custom items and saves review submissions atomically with the routine. Custom builder controls, saved-page rendering, and the admin review UI are pending. See the [backend routine module](../../backend/docs/modules/routine.md#custom-items-in-bulk-creation) for the payload and current endpoint restrictions.
 
 ### Builder hook API (`useBuilderRoutine`)
 

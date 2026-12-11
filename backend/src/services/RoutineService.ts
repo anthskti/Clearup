@@ -311,6 +311,9 @@ export class RoutineService {
     const [item] = parseRoutineProductItems([productData], {
       fieldName: "items",
     });
+    if (item.productId === null) {
+      throw new RoutineProductValidationError("Save custom products when creating a routine with POST /api/routines/bulk");
+    }
     const [withLiveCategory] = await this.applyLiveProductCategories([item]);
     return this.routineProductRepository.create({
       routineId,
@@ -327,9 +330,15 @@ export class RoutineService {
     const existing = await this.routineProductRepository.findByRoutineId(
       routineId,
     );
+    if (existing.some((item) => item.productId === null)) {
+      throw new RoutineProductReplaceError("Cannot replace products in a routine containing custom items. Use the notes editor to update usage notes.");
+    }
     const items = await this.applyLiveProductCategories(
       parseRoutineProductItems(products, { fieldName: "products" }),
     );
+    if (items.some((item) => item.productId === null)) {
+      throw new RoutineProductValidationError("Save custom products when creating a routine with POST /api/routines/bulk");
+    }
 
     if (items.length === 0 && existing.length > 0 && !options?.confirmClear) {
       throw new RoutineProductReplaceError(
@@ -425,16 +434,9 @@ export class RoutineService {
   async createRoutineWithProducts(
     data: CreateRoutineWithProductsInput,
   ): Promise<RoutineWithProducts> {
-    const routine = await this.routineRepository.create({
-      name: data.name,
-      description: data.description,
-      userId: data.userId,
-      skinTypeTags:
-        data.skinTypeTags !== undefined
-          ? sanitizeSkinTypeTags(data.skinTypeTags)
-          : undefined,
-    });
-
+    if (!data.name.trim()) {
+      throw new RoutineProductValidationError("Routine name is required");
+    }
     const items = await this.applyLiveProductCategories(
       parseRoutineProductItems(data.items, { fieldName: "items" }),
     );
@@ -443,18 +445,12 @@ export class RoutineService {
         "items must include at least one product",
       );
     }
-    await this.routineProductRepository.replaceAllForRoutine(
-      routine.id,
-      items,
-    );
-    const products = await this.routineProductRepository.findByRoutineId(
-      routine.id,
-    );
-
-    return {
-      ...routine,
-      products,
-    };
+    return this.routineRepository.createWithProducts({
+      name: data.name.trim(),
+      description: data.description,
+      userId: data.userId,
+      skinTypeTags: data.skinTypeTags !== undefined ? sanitizeSkinTypeTags(data.skinTypeTags) : undefined,
+    }, items);
   }
 
   // Overwrite client-sent category with live products.category before persisting join rows. 
@@ -463,11 +459,11 @@ export class RoutineService {
   ): Promise<Omit<CreateRoutineProductInput, "routineId">[]> {
     if (!items.length) return items;
 
-    const categories = await this.productRepository.findCategoriesByIds(
-      items.map((item) => item.productId),
-    );
+    const productIds = items.map((item) => item.productId).filter((id): id is number => id !== null);
+    const categories = productIds.length ? await this.productRepository.findCategoriesByIds(productIds) : new Map();
 
     return items.map((item) => {
+      if (item.productId === null) return item;
       const live = categories.get(item.productId);
       if (!live) {
         throw new RoutineProductValidationError(

@@ -6,7 +6,7 @@
 
 ## 1. Entity-Relationship (ER) Diagram
 
-The custom routine item and catalog submission schema is groundwork only; the feature is not available through the API or UI yet.
+Custom routine items and catalog review submissions are supported by the bulk-create API. Builder controls, custom-item display, and the admin queue UI are not available yet.
 
 > Models live in `backend/src/models/`. Associations are wired in `backend/src/associations.ts`.
 > Better Auth owns `user`, `account`, `session`, and `verification` (managed via its own `pg` Pool).
@@ -113,8 +113,8 @@ erDiagram
         int     productId       FK "nullable for custom routine item"
         string  customBrand     "nullable; custom item snapshot"
         string  customName      "nullable; custom item snapshot"
-        text    customUrl       "nullable; paired with customRegion"
-        string  customRegion    "nullable; CA | US"
+        decimal customPrice     "nullable; user-entered whole-product price"
+        string  customCurrency  "nullable; CAD | USD; paired with customPrice"
         string  category        "ENUM — catalog category or user-selected custom category"
         text    amNote          "AM usage note"
         text    pmNote          "PM usage note"
@@ -130,8 +130,6 @@ erDiagram
         string  brand                   "snapshot"
         string  name                    "snapshot"
         string  category                "snapshot"
-        text    url                     "optional"
-        string  region                  "optional; CA | US"
         string  status                  "pending | exported | dismissed"
         date    createdAt
         date    updatedAt

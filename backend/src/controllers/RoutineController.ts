@@ -805,9 +805,7 @@ export class RoutineController {
             : undefined,
         userId,
         skinTypeTags: body.skinTypeTags,
-        items: Array.isArray(body.items)
-          ? (body.items as AddRoutineProductInput[])
-          : [],
+        items: body.items,
       });
       res.status(201).json(routine);
     } catch (error: unknown) {

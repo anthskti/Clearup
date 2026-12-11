@@ -1,6 +1,7 @@
 // Routine DTO for application communication
 
 import { Product, ProductCategory, SkinType } from "./product";
+import type { Currency } from "@/lib/region";
 
 export interface RoutineAuthor {
   id: string;
@@ -25,7 +26,11 @@ export type TimeOfDay = "AM" | "PM";
 export interface RoutineProduct {
   id: number;
   routineId: number;
-  productId: number;
+  productId: number | null;
+  customBrand: string | null;
+  customName: string | null;
+  customPrice: number | null;
+  customCurrency: Currency | null;
   category: ProductCategory;
   amNote: string | null;
   pmNote: string | null;

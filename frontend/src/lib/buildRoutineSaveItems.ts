@@ -73,7 +73,7 @@ function pushNoteFromRow(
   userNote: string,
   stepOrder: number,
 ): void {
-  if (!rp.product) return;
+  if (rp.productId === null || !rp.product) return;
   rows.push({
     productId: rp.productId,
     timeOfDay,

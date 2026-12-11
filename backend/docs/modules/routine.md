@@ -7,7 +7,8 @@ The **routine** module is the core idea around Clearup, as it supports developin
 Routine uses a relational PostgreSQL schema and constructed by two primary models:
 
 - Routines (`Routine.ts`): Holds standard information about a persons routine.
-- Routine's Product (`RoutineProduct.ts`): Junction table — **one row per `(routine, product)`** with `category`, optional `amNote` / `pmNote`, and optional `amStepOrder` / `pmStepOrder` for note-block ordering only.
+- Routine's Product (`RoutineProduct.ts`): One row per catalog product or custom item, with `category`, optional `amNote` / `pmNote`, and optional `amStepOrder` / `pmStepOrder`. Catalog rows have a `productId`; custom rows have a null `productId` and their own brand/name and optional user-entered price/currency.
+- Catalog submission (`CatalogSubmission.ts`): Independent review snapshot created for each custom item on successful bulk routine creation. Notes updates do not create submissions. The snapshot is retained if its source routine item is removed.
 
 ## Repositories
 
@@ -43,3 +44,32 @@ There are all the Admin Endpoints that requireAdmin to get to them, and the rest
 **Notes:** Owners save usage notes via `PATCH /api/routines/id/:id/notes` (batch, atomic). Builder create still uses `POST /api/routines/bulk`.
 
 **Security:** State-changing requests require the `x-clearup-client: 1` header and are subject to replace guards on bulk product updates. See [routine-security-fixes.md](../routine-security-fixes.md).
+
+## Custom items in bulk creation
+
+After migration 019, authenticated `POST /api/routines/bulk` accepts mixed catalog/custom items. Each item contains either `productId` or `customBrand` and `customName`, plus category and optional AM/PM fields:
+
+```json
+{
+  "name": "Evening routine",
+  "items": [
+    { "productId": 7, "category": "serum" },
+    {
+      "customBrand": "Skin 1004",
+      "customName": "Cooling Balm",
+      "category": "moisturizer",
+      "customPrice": 19.95,
+      "customCurrency": "CAD",
+      "pmNote": "Use sparingly"
+    }
+  ]
+}
+```
+
+Brand/name are trimmed, required, and limited to 255 characters. The optional whole-product price must be a JSON number from 0 to 99,999,999.99 with at most two decimal places. A price requires currency `CAD` or `USD`; currency without a price is rejected. Prices are stored as `DECIMAL(10,2)` and returned as JSON numbers. A zero price is valid. Custom links are rejected, and custom items never create merchant offers. Review submissions contain only the product identity/category and review metadata, without links or user-entered prices.
+
+All items count toward the existing 20-item limit. Repeated catalog IDs merge as before; custom items are not merged by name. Catalog categories come from the catalog; custom categories retain the user's choice. Validation runs before creating a routine. Routine, item, and submission inserts share one transaction, so any write failure rolls back the save.
+
+Custom items can currently be created only through bulk creation. The legacy single-product add and replacement endpoints reject incoming custom items, and replacement refuses routines already containing them. Existing note PATCH behavior is unchanged. Custom note editing by routine-item ID, builder controls, and custom-item display follow in later steps.
+
+Custom price display and inclusion in totals are pending with that UI work: matching-currency custom prices will contribute to an estimated total labelled as including user-entered prices. Other currencies remain visible separately without conversion and keep the displayed total partial. Current backend summary totals still use merchant offers only.

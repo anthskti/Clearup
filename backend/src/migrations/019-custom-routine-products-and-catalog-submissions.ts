@@ -7,8 +7,8 @@ type Ctx = { sequelize: any; queryInterface: any };
 const routineColumns = {
   customBrand: DataTypes.STRING,
   customName: DataTypes.STRING,
-  customUrl: DataTypes.TEXT,
-  customRegion: DataTypes.STRING(2),
+  customPrice: DataTypes.DECIMAL(10, 2),
+  customCurrency: DataTypes.STRING(3),
 };
 
 export const up: MigrationFn<Ctx> = async ({ context }) => {
@@ -37,8 +37,6 @@ export const up: MigrationFn<Ctx> = async ({ context }) => {
           "brand" VARCHAR(255) NOT NULL,
           "name" VARCHAR(255) NOT NULL,
           "category" VARCHAR(255) NOT NULL,
-          "url" TEXT NULL,
-          "region" VARCHAR(2) NULL,
           "status" VARCHAR(16) NOT NULL DEFAULT 'pending',
           "createdAt" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
           "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -63,37 +61,32 @@ export const up: MigrationFn<Ctx> = async ({ context }) => {
     `, { transaction });
     await sequelize.query(`
       ALTER TABLE "catalog_submissions"
-        DROP CONSTRAINT IF EXISTS "catalog_submissions_region_check",
         DROP CONSTRAINT IF EXISTS "catalog_submissions_status_check",
         DROP CONSTRAINT IF EXISTS "catalog_submissions_brand_nonblank_check",
         DROP CONSTRAINT IF EXISTS "catalog_submissions_name_nonblank_check",
-        DROP CONSTRAINT IF EXISTS "catalog_submissions_url_pair_check",
         DROP CONSTRAINT IF EXISTS "catalog_submissions_category_check",
-        ADD CONSTRAINT "catalog_submissions_region_check" CHECK ("region" IS NULL OR "region" IN ('CA', 'US')),
         ADD CONSTRAINT "catalog_submissions_status_check" CHECK ("status" IN ('pending', 'exported', 'dismissed')),
         ADD CONSTRAINT "catalog_submissions_brand_nonblank_check" CHECK (length(btrim("brand")) > 0),
         ADD CONSTRAINT "catalog_submissions_name_nonblank_check" CHECK (length(btrim("name")) > 0),
-        ADD CONSTRAINT "catalog_submissions_category_check" CHECK ("category" IN (${PRODUCT_CATEGORY_VALUES.map((value) => `'${value.replace(/'/g, "''")}'`).join(", ")})),
-        ADD CONSTRAINT "catalog_submissions_url_pair_check" CHECK (
-          ("url" IS NULL AND "region" IS NULL)
-          OR ("url" IS NOT NULL AND "url" ~* '^https?://[^[:space:]]+$' AND "region" IS NOT NULL)
-        )
+        ADD CONSTRAINT "catalog_submissions_category_check" CHECK ("category" IN (${PRODUCT_CATEGORY_VALUES.map((value) => `'${value.replace(/'/g, "''")}'`).join(", ")}))
     `, { transaction });
 
     await sequelize.query(`
       ALTER TABLE "routine_products"
         DROP CONSTRAINT IF EXISTS "routine_products_custom_fields_check",
-        DROP CONSTRAINT IF EXISTS "routine_products_custom_region_check",
-        DROP CONSTRAINT IF EXISTS "routine_products_custom_url_pair_check",
+        DROP CONSTRAINT IF EXISTS "routine_products_custom_price_check",
+        DROP CONSTRAINT IF EXISTS "routine_products_custom_currency_check",
+        DROP CONSTRAINT IF EXISTS "routine_products_custom_price_pair_check",
         ADD CONSTRAINT "routine_products_custom_fields_check" CHECK (
-          ("productId" IS NOT NULL AND "customBrand" IS NULL AND "customName" IS NULL AND "customUrl" IS NULL AND "customRegion" IS NULL)
+          ("productId" IS NOT NULL AND "customBrand" IS NULL AND "customName" IS NULL AND "customPrice" IS NULL AND "customCurrency" IS NULL)
           OR
           ("productId" IS NULL AND "customBrand" IS NOT NULL AND "customName" IS NOT NULL AND length(btrim("customBrand")) > 0 AND length(btrim("customName")) > 0)
         ),
-        ADD CONSTRAINT "routine_products_custom_region_check" CHECK ("customRegion" IS NULL OR "customRegion" IN ('CA', 'US')),
-        ADD CONSTRAINT "routine_products_custom_url_pair_check" CHECK (
-          ("customUrl" IS NULL AND "customRegion" IS NULL)
-          OR ("customUrl" IS NOT NULL AND "customUrl" ~* '^https?://[^[:space:]]+$' AND "customRegion" IS NOT NULL)
+        ADD CONSTRAINT "routine_products_custom_price_check" CHECK ("customPrice" IS NULL OR "customPrice" BETWEEN 0 AND 99999999.99),
+        ADD CONSTRAINT "routine_products_custom_currency_check" CHECK ("customCurrency" IS NULL OR "customCurrency" IN ('CAD', 'USD')),
+        ADD CONSTRAINT "routine_products_custom_price_pair_check" CHECK (
+          ("customPrice" IS NULL AND "customCurrency" IS NULL)
+          OR ("customPrice" IS NOT NULL AND "customCurrency" IS NOT NULL)
         )
     `, { transaction });
     await transaction.commit();
@@ -120,13 +113,14 @@ export const down: MigrationFn<Ctx> = async ({ context }) => {
     await sequelize.query(`
       ALTER TABLE "routine_products"
         DROP CONSTRAINT IF EXISTS "routine_products_custom_fields_check",
-        DROP CONSTRAINT IF EXISTS "routine_products_custom_region_check",
-        DROP CONSTRAINT IF EXISTS "routine_products_custom_url_pair_check",
+        DROP CONSTRAINT IF EXISTS "routine_products_custom_price_check",
+        DROP CONSTRAINT IF EXISTS "routine_products_custom_currency_check",
+        DROP CONSTRAINT IF EXISTS "routine_products_custom_price_pair_check",
         ALTER COLUMN "productId" SET NOT NULL,
         DROP COLUMN IF EXISTS "customBrand",
         DROP COLUMN IF EXISTS "customName",
-        DROP COLUMN IF EXISTS "customUrl",
-        DROP COLUMN IF EXISTS "customRegion"
+        DROP COLUMN IF EXISTS "customPrice",
+        DROP COLUMN IF EXISTS "customCurrency"
     `, { transaction });
     await sequelize.query('DROP TABLE IF EXISTS "catalog_submissions"', { transaction });
     await transaction.commit();

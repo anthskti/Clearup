@@ -2,7 +2,7 @@ import { DataTypes, Model, Optional } from "sequelize";
 import Product from "./Product";
 import sequelize from "../db";
 import { PRODUCT_CATEGORY_VALUES } from "../config/productCategories";
-import type { Region } from "../lib/region";
+import type { Currency } from "../lib/region";
 
 interface RoutineProductAttributes {
   id: number;
@@ -10,8 +10,8 @@ interface RoutineProductAttributes {
   productId: number | null;
   customBrand: string | null;
   customName: string | null;
-  customUrl: string | null;
-  customRegion: Region | null;
+  customPrice: number | null;
+  customCurrency: Currency | null;
   category: string;
   amNote: string | null;
   pmNote: string | null;
@@ -26,8 +26,8 @@ interface RoutineProductCreationAttributes
     | "productId"
     | "customBrand"
     | "customName"
-    | "customUrl"
-    | "customRegion"
+    | "customPrice"
+    | "customCurrency"
     | "amNote"
     | "pmNote"
     | "amStepOrder"
@@ -43,8 +43,8 @@ class RoutineProduct
   declare productId: number | null;
   declare customBrand: string | null;
   declare customName: string | null;
-  declare customUrl: string | null;
-  declare customRegion: Region | null;
+  declare customPrice: number | null;
+  declare customCurrency: Currency | null;
   declare category: string;
   declare amNote: string | null;
   declare pmNote: string | null;
@@ -76,12 +76,12 @@ RoutineProduct.init(
       type: DataTypes.STRING,
       allowNull: true,
     },
-    customUrl: {
-      type: DataTypes.TEXT,
+    customPrice: {
+      type: DataTypes.DECIMAL(10, 2),
       allowNull: true,
     },
-    customRegion: {
-      type: DataTypes.STRING(2),
+    customCurrency: {
+      type: DataTypes.STRING(3),
       allowNull: true,
     },
     category: {
