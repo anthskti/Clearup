@@ -1,11 +1,13 @@
 "use client";
 
+import type { Region } from "@/lib/region";
+import { useRegion } from "@/components/RegionProvider";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LayoutGrid, List, Loader2, Plus, Sparkles } from "lucide-react";
 import RoutinePreviewCard, {
-  estimatedPriceFromRoutineProducts,
   previewUrlsFromRoutineProducts,
 } from "@/components/guides/RoutinePreviewCard";
 import CreatedRoutineRow from "@/components/routine/CreatedRoutineRow";
@@ -16,16 +18,22 @@ import { AuthSessionUnavailable } from "@/components/AuthSessionUnavailable";
 import { getSessionRetryAt, isTemporaryAuthError } from "@/lib/auth-retry";
 import { getMyRoutines } from "@/lib/routines";
 import type { RoutineWithProducts } from "@/types/routine";
+import { loadRoutinePrices, type RoutinePriceSummary } from "@/lib/routinePricing";
 
 export default function CreatedRoutinesPage() {
   const { data: session, isPending, error: sessionError, refetch } = authClient.useSession();
   const router = useRouter();
+  const region = useRegion();
   const userId = session?.user?.id;
   const [routines, setRoutines] = useState<RoutineWithProducts[]>([]);
   const [isLoadingRoutines, setIsLoadingRoutines] = useState(true);
   const [error, setError] = useState("");
   const [retryCount, setRetryCount] = useState(0);
   const [isListView, setIsListView] = useState(false);
+  const [regionalPrices, setRegionalPrices] = useState<{
+    region: Region;
+    prices: Record<number, RoutinePriceSummary>;
+  } | null>(null);
 
   useEffect(() => {
     if (isPending || sessionError || !userId) return;
@@ -47,6 +55,27 @@ export default function CreatedRoutinesPage() {
       active = false;
     };
   }, [userId, isPending, sessionError, retryCount]);
+
+  useEffect(() => {
+    if (!routines.length) return;
+    const controller = new AbortController();
+
+    async function fetchPrices() {
+      try {
+        const prices = await loadRoutinePrices(routines, region, controller.signal);
+        // A region change or navigation cancels the previous request quietly.
+        if (prices === null || controller.signal.aborted) return;
+        setRegionalPrices({ region, prices });
+      } catch (error) {
+        console.error("Could not load routine prices", error);
+      }
+    }
+
+    void fetchPrices();
+    return () => controller.abort();
+  }, [routines, region]);
+  // Hide the previous region's totals while the new prices load.
+  const currentRegionalPrices = regionalPrices?.region === region ? regionalPrices.prices : {};
 
   useEffect(() => {
     if (!isPending && (sessionError?.status === 401 || (!session && !sessionError))) {
@@ -165,7 +194,7 @@ export default function CreatedRoutinesPage() {
                 <div key={routine.id}>
                   {isListView && (
                     <div className="hidden md:block">
-                      <CreatedRoutineRow routine={routine} />
+                      <CreatedRoutineRow routine={routine} total={currentRegionalPrices[routine.id]?.total ?? 0} missingPriceCount={currentRegionalPrices[routine.id]?.missing ?? routine.products?.length ?? 0} />
                     </div>
                   )}
                   <RoutinePreviewCard
@@ -174,7 +203,9 @@ export default function CreatedRoutinesPage() {
                     authorLabel={routine.author?.name?.trim()}
                     skinTypeTags={routine.skinTypeTags ?? []}
                     previewImageUrls={previewUrlsFromRoutineProducts(routine)}
-                    estimatedTotalPrice={estimatedPriceFromRoutineProducts(routine)}
+                    estimatedTotalPrice={currentRegionalPrices[routine.id]?.total ?? 0}
+                    pricedProducts={currentRegionalPrices[routine.id]?.priced ?? 0}
+                    missingPriceCount={currentRegionalPrices[routine.id]?.missing ?? routine.products?.length ?? 0}
                     className={isListView ? "md:hidden" : undefined}
                   />
                 </div>

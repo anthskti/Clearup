@@ -68,7 +68,7 @@ export type UpdateRoutineProductInput = Partial<
 export type RoutineProductWithDetails = RoutineProduct & {
   product?: Pick<
     Product,
-    "id" | "name" | "brand" | "category" | "price" | "imageUrls"
+    "id" | "name" | "brand" | "category" | "imageUrls"
   >;
 };
 
@@ -85,8 +85,10 @@ export type GuideRoutineView = {
   author?: RoutineAuthor;
   skinTypeTags: SkinType[];
   previewImageUrls: string[];
-  /** Sum of linked product prices (CAD in catalog). */
+  /** Sum of available selected-region offer prices; may be partial. */
   estimatedTotalPrice: number;
+  pricedProducts: number;
+  missingPriceCount: number;
 };
 
 export type GuideRoutinePage = {

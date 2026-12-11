@@ -1,3 +1,4 @@
+import type { Region } from "@/lib/region";
 // Product DTO for application communication
 
 import type { ProductListFilters } from "./productListFilters";
@@ -80,4 +81,5 @@ export interface CatalogError {
 export interface ProductCatalogFetchOptions {
   search?: string;
   filters?: ProductListFilters;
+  region?: Region;
 }

@@ -1,3 +1,4 @@
+import { getRequestRegion } from "@/lib/region.server";
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import ProductImage from "@/components/ui/ProductImage";
@@ -81,7 +82,11 @@ export default async function ViewRoutine({ params }: RoutineProps) {
     routineProducts
       ?.map((rp) => rp.product?.id)
       .filter((id): id is number => typeof id === "number" && id > 0) ?? [];
-  const offersByProductId = await getMerchantOffersByProductIds(productIds);
+  const region = await getRequestRegion();
+  const offersByProductId = await getMerchantOffersByProductIds(
+    productIds,
+    region,
+  );
 
   const canEditRoutine =
     effectiveUser?.id === routineData.userId || effectiveUser?.role === "admin";
@@ -90,8 +95,7 @@ export default async function ViewRoutine({ params }: RoutineProps) {
     const products =
       routineProducts
         ?.filter(
-          (p) =>
-            effectiveRoutineProductCategory(p) === slot.id && p.product,
+          (p) => effectiveRoutineProductCategory(p) === slot.id && p.product,
         )
         .map((item) => item.product!) ?? [];
     return {
@@ -119,202 +123,276 @@ export default async function ViewRoutine({ params }: RoutineProps) {
     (acc, step) => acc + step.products.length,
     0,
   );
-  const authorName = routineData.author?.name || "ClearUp User";
+  const pricedItems = finalRoutine
+    .flatMap((step) => step.products)
+    .filter((product) => getDisplayPrice(product.id) !== null).length;
+  const missingPriceCount = totalItems - pricedItems;
+  const authorName = routineData.author?.name || "Clearup User";
 
   return (
     <div className="relative min-h-screen w-full bg-[#F8F8F8]">
-      <ProceduralWave 
+      <ProceduralWave
         seed={123}
         frequency={2}
-        height={190} 
-        gradientFrom="#e9f6ff" 
-        gradientTo="#f0f8fc" 
-        flip={true} 
+        height={190}
+        gradientFrom="#e9f6ff"
+        gradientTo="#f0f8fc"
+        flip={true}
       />
       <div className="relative z-1 max-w-6xl mx-auto px-4 pt-34 pb-20 sm:px-6">
         <header className="mb-6 grid gap-6 md:grid-cols-[minmax(0,1fr)_320px] md:gap-8 lg:grid-cols-[minmax(0,1fr)_480px]">
           <div className="min-w-0">
-            <h1 className="break-words text-3xl font-bold leading-tight tracking-tight text-zinc-900 sm:text-4xl">{routineData.name}</h1>
-            <p className="mt-3 text-sm text-zinc-500">by <span className="font-medium text-zinc-700">{authorName}</span></p>
-            {(canEditRoutine || routineData.description?.trim()) && <div className="mt-4 max-w-prose">
-              {canEditRoutine && (
-                <div className="mb-1 flex items-center justify-between gap-3 md:justify-start">
-                  <h2 className="text-sm font-medium text-zinc-500">Description</h2>
-                  <RoutineDetailsEditor routineId={routineData.id} canEdit initialDescription={routineData.description} />
-                </div>
-              )}
-              {routineData.description?.trim() && (
-                <p className="whitespace-pre-wrap break-words text-base leading-relaxed text-zinc-600">{routineData.description}</p>
-              )}
-            </div>}
+            <h1 className="break-words text-3xl font-bold leading-tight tracking-tight text-zinc-900 sm:text-4xl">
+              {routineData.name}
+            </h1>
+            <p className="mt-3 text-sm text-zinc-500">
+              by <span className="font-medium text-zinc-700">{authorName}</span>
+            </p>
+            {(canEditRoutine || routineData.description?.trim()) && (
+              <div className="mt-4 max-w-prose">
+                {canEditRoutine && (
+                  <div className="mb-1 flex items-center justify-between gap-3 md:justify-start">
+                    <h2 className="text-sm font-medium text-zinc-500">
+                      Description
+                    </h2>
+                    <RoutineDetailsEditor
+                      routineId={routineData.id}
+                      canEdit
+                      initialDescription={routineData.description}
+                    />
+                  </div>
+                )}
+                {routineData.description?.trim() && (
+                  <p className="whitespace-pre-wrap break-words text-base leading-relaxed text-zinc-600">
+                    {routineData.description}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
-          <aside aria-label="Routine total price" className="self-start rounded-2xl border border-zinc-200 bg-white p-5">
+          <aside
+            aria-label="Routine total price"
+            className="self-start rounded-2xl border border-zinc-200 bg-white p-5"
+          >
             <div className="flex flex-col items-start gap-4 sm:flex-row sm:flex-wrap sm:justify-between">
               <div>
-                <h2 className="text-sm font-medium text-zinc-500">Total price</h2>
-                <p className="mt-2 text-2xl font-semibold tracking-tight text-zinc-900">{totalPrice === null ? "Price unavailable" : `CA $${totalPrice.toFixed(2)}`}</p>
-                <p className="mt-1 text-xs text-zinc-500">{totalItems} products</p>
+                <h2 className="text-sm font-medium text-zinc-500">
+                  Total price
+                </h2>
+                <p className="mt-2 text-2xl font-semibold tracking-tight text-zinc-900">
+                  {totalPrice === null ? "-" : `$${totalPrice.toFixed(2)}`}
+                </p>
+                <p className="mt-1 text-xs text-zinc-500">
+                  {totalItems} products
+                  {missingPriceCount > 0
+                    ? ` · partial, ${missingPriceCount} missing price${missingPriceCount === 1 ? "" : "s"}`
+                    : " · all products priced"}
+                </p>
               </div>
               {routineData.skinTypeTags.length > 0 && (
                 <div className="max-w-32">
-                  <p className="mb-2 text-xs font-medium text-zinc-500">Skin types</p>
-                  <p className="text-sm leading-relaxed text-zinc-700">{routineData.skinTypeTags.map(skinTypeLabel).join(" · ")}</p>
+                  <p className="mb-2 text-xs font-medium text-zinc-500">
+                    Skin types
+                  </p>
+                  <p className="text-sm leading-relaxed text-zinc-700">
+                    {routineData.skinTypeTags.map(skinTypeLabel).join(" · ")}
+                  </p>
                 </div>
               )}
             </div>
             <div className="mt-4 flex items-start gap-2 border-t border-zinc-100 pt-4">
               <RoutineShareLink routineId={id} />
-              {canEditRoutine && <DeleteRoutineButton routineId={routineData.id} />}
+              {canEditRoutine && (
+                <DeleteRoutineButton routineId={routineData.id} />
+              )}
             </div>
           </aside>
         </header>
 
         <section aria-labelledby="routine-products-title">
           <div className="mb-4 flex items-baseline justify-between gap-3">
-            <h2 id="routine-products-title" className="text-xl font-semibold text-zinc-900">The products</h2>
-            <span className="text-xs text-zinc-500">Prices in CAD</span>
+            <h2
+              id="routine-products-title"
+              className="text-xl font-semibold text-zinc-900"
+            >
+              The products
+            </h2>
           </div>
-        {/* Table header */}
-        <div className="hidden md:grid grid-cols-12 gap-4 text-zinc-600 font-semibold text-sm border-b border-zinc-200 px-2 pb-2 mb-2">
-          <div className="col-span-2">Category</div>
-          <div className="col-span-6">Product selection</div>
-          <div className="col-span-1 text-center">Seller</div>
-          <div className="col-span-2 text-right">Price</div>
-          <div className="col-span-1" /> {/* Buy */}
-        </div>
+          {/* Table header */}
+          <div className="hidden md:grid grid-cols-12 gap-4 text-zinc-600 font-semibold text-sm border-b border-zinc-200 px-2 pb-2 mb-2">
+            <div className="col-span-2">Category</div>
+            <div className="col-span-6">Product selection</div>
+            <div className="col-span-1 text-center">Seller</div>
+            <div className="col-span-2 text-right">Price</div>
+            <div className="col-span-1" /> {/* Buy */}
+          </div>
 
-        {/* Showing Route */}
-        <div className="space-y-4 md:space-y-0">
-          {finalRoutine.map((step) => {
-            const stepPrice = sumDisplayPrices(step.products);
-            return (
-              <div
-                key={step.id}
-                className={`
+          {/* Showing Route */}
+          <div className="space-y-4 md:space-y-0">
+            {finalRoutine.map((step) => {
+              const stepPrice = sumDisplayPrices(step.products);
+              return (
+                <div
+                  key={step.id}
+                  className={`
               group bg-white rounded-xl border border-zinc-200 shadow-sm p-4 grid grid-cols-1 gap-4 transition-all hover:bg-zinc-50/50
               md:bg-transparent md:rounded-none md:border-0 md:border-b md:border-zinc-200 md:shadow-none md:px-2 md:py-5 md:grid-cols-12 md:gap-y-4 md:items-center
               `}
-              >
-              {/* Category Label */}
-              <div
-                className="col-span-1 md:col-span-2 flex justify-between md:block md:self-start"
-                style={
-                  step.products.length > 0
-                    ? { gridRow: `span ${step.products.length}` }
-                    : undefined
-                }
-              >
-                <span className="font-semibold text-zinc-900 text-sm md:text-xs">
-                  {step.label}
-                </span>
-                {/* Mobile Price Display, top corner */}
-                {step.products.length > 0 && (
-                  <span className="md:hidden font-bold text-zinc-900">
-                    {stepPrice === null ? "-" : `CA $${stepPrice.toFixed(2)}`}
-                  </span>
-                )}
-              </div>
-
-              {step.products.length > 0 ? (
-                step.products.map((prod) => {
-                  const best = pickLowestPriceOffer(
-                    offersByProductId[prod.id] ?? [],
-                  );
-                  const displayPrice = getDisplayPrice(prod.id);
-                  const merchantName = best?.merchant?.name ?? "Direct";
-                  const merchantHref = best?.website?.trim() || undefined;
-                  const logo = best?.merchant?.logo?.trim();
-
-                  return (
-                    <div key={prod.id} className="col-span-1 md:contents">
-                      <div className="flex items-center gap-4 md:col-span-6 md:col-start-3">
-                        <div className="w-12 h-12 md:w-16 md:h-16 bg-zinc-100 rounded-md border border-zinc-200 shrink-0 overflow-hidden">
-                          {prod.imageUrls && prod.imageUrls[0] ? (
-                            <ProductImage
-                              src={prod.imageUrls[0]}
-                              alt={prod.name}
-                              width={64}
-                              height={64}
-                              className="w-full h-full object-contain"
-                              sizes="64px"
-                            />
-                          ) : (
-                            <div className="w-full h-full bg-zinc-200" />
-                          )}
-                        </div>
-
-                        <div className="grow min-w-0">
-                          <Link
-                            href={`/product/id/${prod.id}`}
-                            aria-label={`${prod.brand} ${prod.name}`}
-                            className="block text-sm leading-5 transition-colors hover:text-blue-800 hover:underline"
-                          >
-                            <span className="font-medium text-zinc-600">{prod.brand}</span>
-                            <span aria-hidden="true" className="mx-1 mb-[0.12em] inline-block size-0.5 rounded-full bg-zinc-500 align-middle" />
-                            <span className="font-semibold text-zinc-900">{prod.name}</span>
-                          </Link>
-                          <div className="mt-2 flex flex-wrap items-center gap-2 md:hidden">
-                            {displayPrice !== null && <span className="text-sm font-medium text-zinc-700">CA ${displayPrice.toFixed(2)}</span>}
-                            <span className="text-xs text-zinc-500">via</span>
-                            {merchantHref ? (
-                              <a
-                                href={merchantHref}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                aria-label={`Visit ${merchantName} for ${prod.name}`}
-                                className="inline-flex min-h-11 items-center gap-0.5 text-xs font-medium text-[#0e4a84] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0e4a84]"
-                              >
-                                {merchantName} <ExternalLink size={13} aria-hidden="true" />
-                              </a>
-                            ) : <span className="text-xs text-zinc-500">{merchantName}</span>}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="hidden md:flex md:col-span-1 items-center justify-center">
-                        <div className="flex items-center gap-2 p-3 bg-white border border-zinc-200 rounded text-xs font-bold text-zinc-700 shadow-sm min-h-[44px]">
-                          {logo &&
-                          logo !== "-" &&
-                          /^https?:\/\//i.test(logo) ? (
-                            <ProductImage
-                              src={logo}
-                              alt={merchantName}
-                              width={20}
-                              height={20}
-                              className="w-5 h-5 rounded object-cover shrink-0"
-                              sizes="20px"
-                            />
-                          ) : (
-                            <div className="w-5 h-5 bg-blue-100 rounded-full flex items-center justify-center text-[10px] text-blue-700 shrink-0">
-                              {merchantName.charAt(0).toUpperCase()}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="hidden md:block md:col-span-2 text-right text-lg font-bold text-zinc-900">
-                        {displayPrice === null
+                >
+                  {/* Category Label */}
+                  <div
+                    className="col-span-1 md:col-span-2 flex justify-between md:block md:self-start"
+                    style={
+                      step.products.length > 0
+                        ? { gridRow: `span ${step.products.length}` }
+                        : undefined
+                    }
+                  >
+                    <span className="font-semibold text-zinc-900 text-sm md:text-xs">
+                      {step.label}
+                    </span>
+                    {/* Mobile Price Display, top corner */}
+                    {step.products.length > 0 && (
+                      <span className="md:hidden font-bold text-zinc-900">
+                        {stepPrice === null
                           ? "-"
-                          : `$${displayPrice.toFixed(2)}`}
-                      </div>
+                          : `$${stepPrice.toFixed(2)}${step.products.some((product) => getDisplayPrice(product.id) === null) ? " partial" : ""}`}
+                      </span>
+                    )}
+                  </div>
 
-                      <div className="hidden md:flex md:col-span-1 items-center justify-end">
-                        {merchantHref && (
-                          <Button asChild variant="secondary" size="sm">
-                            <a href={merchantHref} target="_blank" rel="noopener noreferrer" aria-label={`Buy ${prod.name} at ${merchantName}`}>Buy</a>
-                          </Button>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })
-              ) : null}
-              </div>
-            );
-          })}
-        </div>
+                  {step.products.length > 0
+                    ? step.products.map((prod) => {
+                        const best = pickLowestPriceOffer(
+                          offersByProductId[prod.id] ?? [],
+                        );
+                        const displayPrice = getDisplayPrice(prod.id);
+                        const merchantName = best?.merchant?.name ?? "Direct";
+                        const merchantHref = best?.website?.trim() || undefined;
+                        const logo = best?.merchant?.logo?.trim();
+
+                        return (
+                          <div key={prod.id} className="col-span-1 md:contents">
+                            <div className="flex items-center gap-4 md:col-span-6 md:col-start-3">
+                              <div className="w-12 h-12 md:w-16 md:h-16 bg-zinc-100 rounded-md border border-zinc-200 shrink-0 overflow-hidden">
+                                {prod.imageUrls && prod.imageUrls[0] ? (
+                                  <ProductImage
+                                    src={prod.imageUrls[0]}
+                                    alt={prod.name}
+                                    width={64}
+                                    height={64}
+                                    className="w-full h-full object-contain"
+                                    sizes="64px"
+                                  />
+                                ) : (
+                                  <div className="w-full h-full bg-zinc-200" />
+                                )}
+                              </div>
+
+                              <div className="grow min-w-0">
+                                <Link
+                                  href={`/product/id/${prod.id}`}
+                                  aria-label={`${prod.brand} ${prod.name}`}
+                                  className="block text-sm leading-5 transition-colors hover:text-blue-800 hover:underline"
+                                >
+                                  <span className="font-medium text-zinc-600">
+                                    {prod.brand}
+                                  </span>
+                                  <span
+                                    aria-hidden="true"
+                                    className="mx-1 mb-[0.12em] inline-block size-0.5 rounded-full bg-zinc-500 align-middle"
+                                  />
+                                  <span className="font-semibold text-zinc-900">
+                                    {prod.name}
+                                  </span>
+                                </Link>
+                                <div className="mt-2 flex flex-wrap items-center gap-2 md:hidden">
+                                  <span className="text-sm font-medium text-zinc-700">
+                                    {displayPrice === null
+                                      ? "-"
+                                      : `$${displayPrice.toFixed(2)}`}
+                                  </span>
+                                  <span className="text-xs text-zinc-500">
+                                    via
+                                  </span>
+                                  {merchantHref ? (
+                                    <a
+                                      href={merchantHref}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      aria-label={`Visit ${merchantName} for ${prod.name}`}
+                                      className="inline-flex min-h-11 items-center gap-0.5 text-xs font-medium text-[#0e4a84] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0e4a84]"
+                                    >
+                                      {merchantName}{" "}
+                                      <ExternalLink
+                                        size={13}
+                                        aria-hidden="true"
+                                      />
+                                    </a>
+                                  ) : (
+                                    <span className="text-xs text-zinc-500">
+                                      {merchantName}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="hidden md:flex md:col-span-1 items-center justify-center">
+                              <div className="flex items-center gap-2 p-3 bg-white border border-zinc-200 rounded text-xs font-bold text-zinc-700 shadow-sm min-h-[44px]">
+                                {logo &&
+                                logo !== "-" &&
+                                /^https?:\/\//i.test(logo) ? (
+                                  <ProductImage
+                                    src={logo}
+                                    alt={merchantName}
+                                    width={20}
+                                    height={20}
+                                    className="w-5 h-5 rounded object-cover shrink-0"
+                                    sizes="20px"
+                                  />
+                                ) : (
+                                  <div className="w-5 h-5 bg-blue-100 rounded-full flex items-center justify-center text-[10px] text-blue-700 shrink-0">
+                                    {merchantName.charAt(0).toUpperCase()}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="hidden md:block md:col-span-2 text-right text-lg font-bold text-zinc-900">
+                              {displayPrice === null
+                                ? "-"
+                                : `$${displayPrice.toFixed(2)}`}
+                            </div>
+
+                            <div className="hidden md:flex md:col-span-1 items-center justify-end">
+                              {merchantHref && (
+                                <Button asChild variant="secondary" size="sm">
+                                  <a
+                                    href={merchantHref}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    aria-label={`Buy ${prod.name} at ${merchantName}`}
+                                  >
+                                    Buy
+                                  </a>
+                                </Button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })
+                    : null}
+                </div>
+              );
+            })}
+          </div>
         </section>
-        <RoutineUsageSection routineId={routineData.id} canEdit={canEditRoutine} products={routineProducts} />
+        <RoutineUsageSection
+          routineId={routineData.id}
+          canEdit={canEditRoutine}
+          products={routineProducts}
+        />
       </div>
     </div>
   );

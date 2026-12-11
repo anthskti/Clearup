@@ -7,6 +7,9 @@ import { parseImportCsvBody } from "../middleware/parseCsvBody";
 const router = express.Router();
 const productController = new ProductController();
 
+// The guard checks POST, PUT, PATCH, and DELETE; read requests pass through.
+router.use(requireMutationHeader);
+
 // PRODUCT
 
 // ADMIN endpoints
@@ -25,21 +28,18 @@ router.get("/admin/imports/:id/report", requireAdmin, (req, res) =>
 router.post(
   "/admin/import/csv",
   requireAdmin,
-  requireMutationHeader,
   parseImportCsvBody,
   (req, res) => productController.importProductsCsv(req, res),
 );
 router.post(
   "/admin/import/offers",
   requireAdmin,
-  requireMutationHeader,
   parseImportCsvBody,
   (req, res) => productController.importMerchantOffersCsv(req, res),
 );
 router.post(
   "/admin/import/prices",
   requireAdmin,
-  requireMutationHeader,
   parseImportCsvBody,
   (req, res) => productController.importPriceUpdatesCsv(req, res),
 );

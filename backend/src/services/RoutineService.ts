@@ -1,3 +1,4 @@
+import { DEFAULT_REGION, type Region } from "../lib/region";
 import { RoutineRepository } from "../repositories/RoutineRepository";
 import { RoutineProductRepository } from "../repositories/RoutineProductRepository";
 import { ProductRepository } from "../repositories/ProductRepository";
@@ -157,13 +158,13 @@ export class RoutineService {
   }
 
   // GET featured routines
-  async getFeaturedRoutines(): Promise<FeaturedRoutineView[]> {
+  async getFeaturedRoutines(region: Region = DEFAULT_REGION): Promise<FeaturedRoutineView[]> {
     const featuredEntries = await this.routineRepository.getFeaturedEntries(20); // 20 sets the limit
     const routineIds = featuredEntries.map((entry) => Number(entry.routineId));
     const routines = await this.routineRepository.findManyByIds(routineIds);
     const [previewMap, priceMap] = await Promise.all([
       this.routineRepository.findPreviewImageUrlsForRoutines(routineIds, 4),
-      this.routineRepository.findTotalPricesForRoutineIds(routineIds),
+      this.routineRepository.findRegionalRoutineTotals(routineIds, region),
     ]);
 
     const routineMap = new Map(
@@ -182,18 +183,20 @@ export class RoutineService {
           author: routine.author,
           skinTypeTags: routine.skinTypeTags ?? [],
           previewImageUrls: previewMap.get(routine.id) ?? [],
-          estimatedTotalPrice: priceMap.get(routine.id) ?? 0,
+          estimatedTotalPrice: priceMap.get(routine.id)?.total ?? 0,
+          pricedProducts: priceMap.get(routine.id)?.pricedProducts ?? 0,
+          missingPriceCount: (priceMap.get(routine.id)?.totalProducts ?? 0) - (priceMap.get(routine.id)?.pricedProducts ?? 0),
         };
       })
       .filter(Boolean) as FeaturedRoutineView[];
   }
 
-  async getFeaturedCandidate(routineId: number): Promise<FeaturedRoutineCandidate | null> {
+  async getFeaturedCandidate(routineId: number, region: Region = DEFAULT_REGION): Promise<FeaturedRoutineCandidate | null> {
     const routine = await this.routineRepository.findById(String(routineId));
     if (!routine) return null;
     const [imageMap, priceMap] = await Promise.all([
       this.routineRepository.findPreviewImageUrlsForRoutines([routineId], 4),
-      this.routineRepository.findTotalPricesForRoutineIds([routineId]),
+      this.routineRepository.findRegionalRoutineTotals([routineId], region),
     ]);
     return {
       routineId,
@@ -201,7 +204,9 @@ export class RoutineService {
       authorLabel: routine.author?.name?.trim() ?? "",
       skinTypeTags: routine.skinTypeTags ?? [],
       previewImageUrls: imageMap.get(routineId) ?? [],
-      estimatedTotalPrice: priceMap.get(routineId) ?? 0,
+      estimatedTotalPrice: priceMap.get(routineId)?.total ?? 0,
+      pricedProducts: priceMap.get(routineId)?.pricedProducts ?? 0,
+      missingPriceCount: (priceMap.get(routineId)?.totalProducts ?? 0) - (priceMap.get(routineId)?.pricedProducts ?? 0),
     };
   }
 
@@ -219,6 +224,7 @@ export class RoutineService {
     tags: SkinType[];
     minPrice?: number;
     maxPrice?: number;
+    region?: Region;
   }): Promise<GuideRoutinePage> {
     return this.routineRepository.findGuidesPublic(options);
   }

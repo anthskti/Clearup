@@ -63,14 +63,14 @@ const defineAssociations = () => {
   RoutineProduct.belongsTo(Product, { foreignKey: "productId", as: "product" });
 
   Merchant.belongsToMany(Product, {
-    through: ProductMerchant,
+    through: { model: ProductMerchant, unique: false },
     foreignKey: "merchantId",
     otherKey: "productId",
     as: "products",
   });
 
   Product.belongsToMany(Merchant, {
-    through: ProductMerchant,
+    through: { model: ProductMerchant, unique: false },
     foreignKey: "productId",
     otherKey: "merchantId",
     as: "merchants",

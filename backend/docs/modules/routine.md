@@ -1,6 +1,6 @@
 # Routine Module (Backend)
 
-The **routine** module is the core idea around ClearUp, as it supports developing skincare routine. It aggregates multiple products to create a routine that show final price and user comments.
+The **routine** module is the core idea around Clearup, as it supports developing skincare routine. It aggregates multiple products to create a routine that show final price and user comments.
 
 ## Data Models
 
