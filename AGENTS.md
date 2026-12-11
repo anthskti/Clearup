@@ -24,6 +24,8 @@ Backend (`cd backend`): `bun install`, `bun dev`, `bun run build` (tsc, the type
 Frontend (`cd frontend`): `bun install`, `bun dev`, `bun run lint`, `bun run build`.
 Run `bun run test` in each package for the small, database-free logic suite. Validate with tests and `bun run build` (both packages), `bun run lint` (frontend), plus manual checks where relevant. Tests live in each package’s `tests/` directory; see README for running individual files.
 
+- Keep tests small and focused on meaningful behavior and distinct failure modes. Prefer representative happy paths and edge cases over exhaustive combinations, redundant assertions, or increasing the test count for its own sake.
+
 ## Git commits
 
 - Use commit messages in the form `feat: message`, `fix: message`, or `chore: message`, matching the change.

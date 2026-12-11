@@ -48,7 +48,7 @@ Clearup is a **split-stack monorepo**: a Next.js frontend talks to a standalone 
 **How the pieces connect**
 
 1. The frontend calls `NEXT_PUBLIC_API_URL` with `credentials: "include"` so Better Auth session cookies flow cross-origin (CORS + trusted origins must align).
-2. Catalog reads use Next.js Data Cache (`revalidate` tiers in `src/lib/products.ts`); mutations use `cache: "no-store"` and a custom `x-clearup-client: 1` header for CSRF mitigation on routine writes.
+2. Catalog reads use Next.js Data Cache (`revalidate` tiers in `src/lib/products.ts`); mutations use `cache: "no-store"` and a custom `x-clearup-client: 1` header for CSRF mitigation on product and routine writes.
 3. On API boot: `sequelize.authenticate` → model associations → `sequelize.sync()` → Umzug migrations.
 4. Auth is **application-level** (`requireAuth`, `requireAdmin`, ownership checks), not just Postgres RLS.
 
@@ -194,7 +194,7 @@ Schema evolves via **Umzug migrations** (stored in `sequelize_meta`); `sequelize
 - **Better Auth** on Express handles sign-up, sign-in, Google OAuth, and sessions. The frontend never holds a JWT, it forwards cookies.
 - **`requireAuth`** resolves the session, hydrates the user from DB if needed, and promotes `ADMIN_EMAILS` whitelist entries to `role: "admin"`.
 - **`requireAdmin`** gates admin routes and CSV imports.
-- **`requireMutationHeader`** on routine POST/PUT/PATCH/DELETE, blocks cross-origin form CSRF.
+- **`requireMutationHeader`** on product and routine POST/PUT/PATCH/DELETE, blocks cross-origin form CSRF.
 - **Rate limits:** app policies are centralized in `backend/src/config/rateLimitPolicies.ts`. Catalog, session, login, recovery, and other auth actions have separate IP token buckets; remaining routes use the global 300/15 min cap, with fixed creation and routine mutation limits. Better Auth also applies its own production limits. See [configuration and limitations](docs/backend-architecture.md#5-rate-limiting-summary).
 - **Email:** SES for verification and password reset; `/api/webhooks/aws-ses` (SNS) updates `user.emailStatus` on bounces/complaints.
 

@@ -6,8 +6,9 @@ import { Dialog } from "radix-ui";
 import { Check, Loader2, X } from "lucide-react";
 import { setShoppingRegion } from "@/app/actions/region";
 import { useRegion } from "@/components/RegionProvider";
-import { Button } from "@/components/ui/button";
 import { REGIONS, type Region } from "@/lib/region";
+import { authButtonClass } from "./navConfig";
+import { cn } from "@/lib/utils";
 
 export default function RegionSelector() {
   const region = useRegion();
@@ -25,10 +26,9 @@ export default function RegionSelector() {
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger asChild>
-        <Button
+        <button
           type="button"
-          size="icon"
-          className="size-11 rounded-full border-zinc-900/10 shadow-none hover:bg-zinc-100"
+          className={cn(authButtonClass, "size-11 shrink-0 justify-center px-0 disabled:pointer-events-none disabled:opacity-50")}
           aria-label={`Shopping region: ${current.name} (${current.currency}). Change region`}
           title={`Shopping region: ${current.name} (${current.currency})`}
           disabled={isPending}
@@ -37,9 +37,9 @@ export default function RegionSelector() {
           {isPending ? (
             <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
           ) : (
-            <Image src={current.flag} alt="" width={28} height={16} className="h-4 w-7 rounded-xs object-cover" />
+            <Image src={current.flag} alt="" width={28} height={28} className="size-7 rounded-full object-cover object-center" />
           )}
-        </Button>
+        </button>
       </Dialog.Trigger>
       <span role="status" className="sr-only">{isPending ? "Updating shopping region…" : ""}</span>
       <Dialog.Portal>
@@ -73,7 +73,7 @@ export default function RegionSelector() {
                     : "border-zinc-200 hover:border-zinc-300 hover:bg-zinc-50"
                 }`}
               >
-                <Image src={option.flag} alt="" width={32} height={18} className="h-[18px] w-8 shrink-0 rounded-xs object-cover" />
+                <Image src={option.flag} alt="" width={28} height={28} className="size-7 shrink-0 rounded-full object-cover object-center" />
                 <span className="flex-1">
                   <span className="block text-sm font-semibold text-zinc-900">{option.name}</span>
                   <span className="block text-xs text-zinc-500">{option.currency}</span>

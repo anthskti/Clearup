@@ -203,6 +203,7 @@ export const createRoutine = async (data: {
 
   const res = await fetch(url, {
     method: "POST",
+    cache: "no-store",
     headers: mutationHeaders({ "Content-Type": "application/json" }),
     credentials: "include",
     body: JSON.stringify(data),
@@ -274,6 +275,7 @@ export const saveRoutineNotes = async (
 ): Promise<void> => {
   const res = await fetch(`${API_URL}/api/routines/id/${routineId}/notes`, {
     method: "PATCH",
+    cache: "no-store",
     headers: mutationHeaders({ "Content-Type": "application/json" }),
     credentials: "include",
     body: JSON.stringify({ updates }),
@@ -292,6 +294,7 @@ export const addProductToRoutine = async (
 ): Promise<void> => {
   const res = await fetch(`${API_URL}/api/routines/id/${routineId}/products`, {
     method: "POST",
+    cache: "no-store",
     headers: mutationHeaders({ "Content-Type": "application/json" }),
     credentials: "include",
     body: JSON.stringify(item),
@@ -332,6 +335,7 @@ export const getMyRoutines = async (): Promise<RoutineWithProducts[]> => {
 export const deleteRoutineById = async (id: number): Promise<boolean> => {
   const res = await fetch(`${API_URL}/api/routines/id/${id}`, {
     method: "DELETE",
+    cache: "no-store",
     headers: mutationHeaders(),
     credentials: "include",
   });
@@ -347,6 +351,7 @@ export const updateRoutineById = async (
 ): Promise<Routine> => {
   const res = await fetch(`${API_URL}/api/routines/id/${id}`, {
     method: "PUT",
+    cache: "no-store",
     headers: mutationHeaders({ "Content-Type": "application/json" }),
     credentials: "include",
     body: JSON.stringify(data),
