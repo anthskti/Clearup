@@ -62,6 +62,8 @@ export const down: MigrationFn<Ctx> = async ({ context }) => {
 
 ## Notes to self
 
+Migration 019 adds custom routine product snapshots and catalog submissions. Its rollback refuses to proceed while either custom routine items or submission snapshots exist, preserving those rows.
+
 `The up function`: You write the exact SQL command (or query interface method) to safely add that new column to products without touching existing rows.
 
 `The down function`: If the deployment goes wrong, or you realize the new feature breaks the app, you can run migrate:down. This executes the exact instruction to safely remove that specific column, rolling the database back to the previous "checkpoint."

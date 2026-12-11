@@ -2,11 +2,16 @@ import { DataTypes, Model, Optional } from "sequelize";
 import Product from "./Product";
 import sequelize from "../db";
 import { PRODUCT_CATEGORY_VALUES } from "../config/productCategories";
+import type { Region } from "../lib/region";
 
 interface RoutineProductAttributes {
   id: number;
   routineId: number;
-  productId: number;
+  productId: number | null;
+  customBrand: string | null;
+  customName: string | null;
+  customUrl: string | null;
+  customRegion: Region | null;
   category: string;
   amNote: string | null;
   pmNote: string | null;
@@ -17,7 +22,16 @@ interface RoutineProductAttributes {
 interface RoutineProductCreationAttributes
   extends Optional<
     RoutineProductAttributes,
-    "id" | "amNote" | "pmNote" | "amStepOrder" | "pmStepOrder"
+    | "id"
+    | "productId"
+    | "customBrand"
+    | "customName"
+    | "customUrl"
+    | "customRegion"
+    | "amNote"
+    | "pmNote"
+    | "amStepOrder"
+    | "pmStepOrder"
   > {}
 
 class RoutineProduct
@@ -26,7 +40,11 @@ class RoutineProduct
 {
   declare id: number;
   declare routineId: number;
-  declare productId: number;
+  declare productId: number | null;
+  declare customBrand: string | null;
+  declare customName: string | null;
+  declare customUrl: string | null;
+  declare customRegion: Region | null;
   declare category: string;
   declare amNote: string | null;
   declare pmNote: string | null;
@@ -48,7 +66,23 @@ RoutineProduct.init(
     },
     productId: {
       type: DataTypes.INTEGER,
-      allowNull: false,
+      allowNull: true,
+    },
+    customBrand: {
+      type: DataTypes.STRING,
+      allowNull: true,
+    },
+    customName: {
+      type: DataTypes.STRING,
+      allowNull: true,
+    },
+    customUrl: {
+      type: DataTypes.TEXT,
+      allowNull: true,
+    },
+    customRegion: {
+      type: DataTypes.STRING(2),
+      allowNull: true,
     },
     category: {
       type: DataTypes.ENUM(...PRODUCT_CATEGORY_VALUES),
