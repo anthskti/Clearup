@@ -12,6 +12,7 @@ import type {
   FeaturedRoutineCandidate,
 } from "@/types/routine-admin";
 import { SkinType } from "@/types/product";
+import type { Region } from "@/lib/region";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5050";
 
@@ -77,8 +78,9 @@ export const getFeaturedRoutines = async (): Promise<FeaturedRoutine[]> => {
 
 export async function getFeaturedRoutineCandidate(
   routineId: number,
+  region: Region = "CA",
 ): Promise<FeaturedRoutineCandidate> {
-  const res = await fetch(`${API_URL}/api/routines/admin/featured/candidate/${routineId}`, {
+  const res = await fetch(`${API_URL}/api/routines/admin/featured/candidate/${routineId}?region=${region}`, {
     cache: "no-store",
     credentials: "include",
   });
@@ -90,8 +92,8 @@ export async function getFeaturedRoutineCandidate(
 }
 
 // Public endpoint for landing page (no auth).
-export async function getPublicFeaturedRoutines(): Promise<FeaturedRoutine[]> {
-  const res = await fetch(`${API_URL}/api/routines/featured`, {
+export async function getPublicFeaturedRoutines(region: Region = "CA"): Promise<FeaturedRoutine[]> {
+  const res = await fetch(`${API_URL}/api/routines/featured?region=${region}`, {
     next: { revalidate: 120, tags: ["featured-routines"] },
   });
   if (!res.ok) {
@@ -109,6 +111,7 @@ export async function getPublicGuides(params: {
   maxPrice?: string;
   limit?: number;
   offset?: number;
+  region?: Region;
 }): Promise<GuideRoutinePage> {
   const search = new URLSearchParams();
   if (params.tags?.trim()) {
@@ -126,6 +129,7 @@ export async function getPublicGuides(params: {
   if (params.offset != null) {
     search.set("offset", String(params.offset));
   }
+  search.set("region", params.region ?? "CA");
   const qs = search.toString();
   const res = await fetch(
     `${API_URL}/api/routines/guides${qs ? `?${qs}` : ""}`,
@@ -199,6 +203,7 @@ export const createRoutine = async (data: {
 
   const res = await fetch(url, {
     method: "POST",
+    cache: "no-store",
     headers: mutationHeaders({ "Content-Type": "application/json" }),
     credentials: "include",
     body: JSON.stringify(data),
@@ -270,6 +275,7 @@ export const saveRoutineNotes = async (
 ): Promise<void> => {
   const res = await fetch(`${API_URL}/api/routines/id/${routineId}/notes`, {
     method: "PATCH",
+    cache: "no-store",
     headers: mutationHeaders({ "Content-Type": "application/json" }),
     credentials: "include",
     body: JSON.stringify({ updates }),
@@ -284,10 +290,11 @@ export const saveRoutineNotes = async (
 
 export const addProductToRoutine = async (
   routineId: number,
-  item: RoutineProductInput,
+  item: Extract<RoutineProductInput, { productId: number }>,
 ): Promise<void> => {
   const res = await fetch(`${API_URL}/api/routines/id/${routineId}/products`, {
     method: "POST",
+    cache: "no-store",
     headers: mutationHeaders({ "Content-Type": "application/json" }),
     credentials: "include",
     body: JSON.stringify(item),
@@ -328,6 +335,7 @@ export const getMyRoutines = async (): Promise<RoutineWithProducts[]> => {
 export const deleteRoutineById = async (id: number): Promise<boolean> => {
   const res = await fetch(`${API_URL}/api/routines/id/${id}`, {
     method: "DELETE",
+    cache: "no-store",
     headers: mutationHeaders(),
     credentials: "include",
   });
@@ -343,6 +351,7 @@ export const updateRoutineById = async (
 ): Promise<Routine> => {
   const res = await fetch(`${API_URL}/api/routines/id/${id}`, {
     method: "PUT",
+    cache: "no-store",
     headers: mutationHeaders({ "Content-Type": "application/json" }),
     credentials: "include",
     body: JSON.stringify(data),

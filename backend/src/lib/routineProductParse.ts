@@ -11,10 +11,10 @@ export function parsePositiveInt(value: unknown, label: string): number {
   const n =
     typeof value === "number"
       ? value
-      : typeof value === "string"
-        ? parseInt(value, 10)
+      : typeof value === "string" && /^\d+$/.test(value)
+        ? Number(value)
         : NaN;
-  if (!Number.isFinite(n) || n < 1) {
+  if (!Number.isSafeInteger(n) || n < 1) {
     throw new RoutineProductValidationError(`${label} must be a positive integer`);
   }
   return n;

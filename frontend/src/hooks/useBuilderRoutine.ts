@@ -1,4 +1,6 @@
-import { useState, useEffect, useCallback, useSyncExternalStore } from "react";
+import type { Region } from "@/lib/region";
+import { useRegion } from "@/components/RegionProvider";
+import { useState, useEffect, useCallback, useSyncExternalStore, useRef } from "react";
 import { Product, ProductCategory, type CatalogError } from "@/types/product";
 import { pickLowestPriceOffer } from "@/lib/products";
 import { useBuilderDraftPersistence } from "@/hooks/useBuilderDraftPersistence";
@@ -11,20 +13,14 @@ import {
   normalizeStoredSlots,
   slimRoutineForStorage,
 } from "@/lib/slimBuilderRoutineStorage";
+import type { BuilderItemId, BuilderProduct, CustomBuilderProduct } from "@/types/builder";
 
 const emptySubscribe = () => () => {};
 
 export interface RoutineSlot {
   id: ProductCategory;
   label: string;
-  products: Array<
-    Omit<Product, "price"> & {
-      price: number | null;
-      merchant?: string;
-      merchantLogo?: string;
-      merchantLink?: string;
-    }
-  >;
+  products: BuilderProduct[];
 }
 
 const CORE_ROUTINE_SLOTS: RoutineSlot[] = [
@@ -83,11 +79,11 @@ function mergeStoredRoutine(stored: RoutineSlot[]): RoutineSlot[] {
 }
 
 // Deduplicate products by ID for hydration
-function dedupeProductsById<T extends { id: number }>(products: T[]): T[] {
-  const seen = new Set<number>();
+function dedupeProductsById<T extends { id: number | string }>(products: T[]): T[] {
+  const seen = new Set<string>();
   return products.filter((p) => {
-    if (seen.has(p.id)) return false;
-    seen.add(p.id);
+    if (seen.has(String(p.id))) return false;
+    seen.add(String(p.id));
     return true;
   });
 }
@@ -112,15 +108,20 @@ function serializeRoutine(routine: RoutineSlot[]) {
 }
 
 export const useBuilderRoutine = () => {
+  const region = useRegion();
   const isClient = useSyncExternalStore(emptySubscribe, () => true, () => false);
   const [routine, setRoutine] = useState<RoutineSlot[]>(createEmptyRoutine);
   const [isLoaded, setIsLoaded] = useState(false);
   const [offerFailures, setOfferFailures] = useState<Record<number, CatalogError>>({});
   const [isRetryingOffers, setIsRetryingOffers] = useState(false);
   const [offerRequestIds, setOfferRequestIds] = useState<number[]>([]);
+  const [pricesRegion, setPricesRegion] = useState<Region | null>(null);
+  const pricesRegionRef = useRef<Region | null>(null);
 
   if (isClient && !isLoaded) {
-    setRoutine(readStoredRoutine());
+    const restored = readStoredRoutine();
+    setRoutine(restored);
+    setOfferRequestIds([...new Set(restored.flatMap((slot) => slot.products.flatMap((product) => product.kind === "custom" ? [] : [product.id])))]);
     setIsLoaded(true);
   }
 
@@ -130,13 +131,19 @@ export const useBuilderRoutine = () => {
     if (!offerRequestIds.length) return;
     const controller = new AbortController();
 
-    void getCatalogMerchantOffersByProductIds(offerRequestIds, { signal: controller.signal }).then(({ offers, failedIds, error }) => {
+    void getCatalogMerchantOffersByProductIds(offerRequestIds, { signal: controller.signal }, region).then(({ offers, failedIds, error }) => {
       if (controller.signal.aborted) return;
+      const previousPriceRegion = pricesRegionRef.current;
+      pricesRegionRef.current = region;
+      setPricesRegion(region);
       setRoutine((previous) => previous.map((slot) => ({
         ...slot,
         products: slot.products.map((product) => {
+          if (product.kind === "custom") return product;
           // A failed response never replaces a previously loaded price.
-          if (offers[product.id] === undefined) return product;
+          if (offers[product.id] === undefined) return previousPriceRegion === region
+            ? product
+            : { ...product, price: null, merchant: "-", merchantLogo: "-", merchantLink: undefined };
           const bestOffer = pickLowestPriceOffer(offers[product.id]);
           return {
             ...product,
@@ -162,17 +169,15 @@ export const useBuilderRoutine = () => {
       }));
     }).finally(() => {
       if (controller.signal.aborted) return;
-      // Keep any newer additions queued while this request was completing.
-      setOfferRequestIds((current) => current === offerRequestIds ? [] : current);
       setIsRetryingOffers(false);
     });
 
     return () => controller.abort();
-  }, [offerRequestIds]);
+  }, [offerRequestIds, region]);
 
   const addProductToSlot = useCallback(
     async (category: ProductCategory, product: Product) => {
-      const cachedOffers = getCachedCatalogMerchantOffers(product.id);
+      const cachedOffers = getCachedCatalogMerchantOffers(product.id, region);
       const bestOffer = cachedOffers ? pickLowestPriceOffer(cachedOffers) : null;
       // Add product to the array for the slot if not already present
       setRoutine((prev) => {
@@ -201,22 +206,54 @@ export const useBuilderRoutine = () => {
       // The effect batches additions and restarts cancelled work in Strict Mode.
       setOfferRequestIds((previous) => [...new Set([...previous, product.id])]);
     },
-    [],
+    [region],
   );
+
+  const addCustomProduct = useCallback((
+    category: ProductCategory,
+    details: Pick<CustomBuilderProduct, "brand" | "name" | "price" | "currency">,
+  ) => {
+    const product: CustomBuilderProduct = {
+      ...details, id: `custom:${crypto.randomUUID()}`, kind: "custom", category,
+      imageUrls: ["/assets/clearupbottle.webp"],
+    };
+    setRoutine((prev) => ensureSlotExists(prev, category).map((slot) =>
+      slot.id === category ? { ...slot, products: [...slot.products, product] } : slot,
+    ));
+    return product;
+  }, []);
+
+  const updateCustomProduct = useCallback((
+    id: CustomBuilderProduct["id"],
+    category: ProductCategory,
+    details: Pick<CustomBuilderProduct, "brand" | "name" | "price" | "currency">,
+  ) => {
+    setRoutine((prev) => {
+      const existing = prev.flatMap((slot) => slot.products).find((p) => p.id === id);
+      if (!existing || existing.kind !== "custom") return prev;
+      const product: CustomBuilderProduct = { ...existing, ...details, category };
+      return dropEmptyOtherSlot(ensureSlotExists(prev, category).map((slot) => ({
+        ...slot,
+        products: slot.id === category && slot.products.some((p) => p.id === id)
+          ? slot.products.map((p) => p.id === id ? product : p)
+          : [...slot.products.filter((p) => p.id !== id), ...(slot.id === category ? [product] : [])],
+      })));
+    });
+  }, []);
 
   // If productId is provided, remove that single product from the slot;
   // otherwise clear all products from the slot.
   const removeProductFromSlot = useCallback(
-    (category: ProductCategory, productId?: number | string) => {
+    (category: ProductCategory, productId?: BuilderItemId) => {
       setRoutine((prev) =>
         dropEmptyOtherSlot(
           prev.map((slot) => {
             if (slot.id !== category) return slot;
-            if (!productId) return { ...slot, products: [] };
+            if (productId === undefined) return { ...slot, products: [] };
             return {
               ...slot,
               products: slot.products.filter(
-                (p) => String(p.id) !== String(productId),
+                (p) => p.id !== productId,
               ),
             };
           }),
@@ -232,7 +269,7 @@ export const useBuilderRoutine = () => {
     setRoutine(createEmptyRoutine());
   }, []);
 
-  const failedProductIds = [...new Set(routine.flatMap((slot) => slot.products.map((product) => product.id)))]
+  const failedProductIds = [...new Set(routine.flatMap((slot) => slot.products.flatMap((product) => product.kind === "custom" ? [] : [product.id])))]
     .filter((id) => offerFailures[id]);
   const merchantOfferError = failedProductIds.reduce<CatalogError | null>((latest, id) => {
     const error = offerFailures[id];
@@ -298,11 +335,20 @@ export const useBuilderRoutine = () => {
     };
   }, [isLoaded, addProductToSlot]);
 
+  const visibleRoutine = pricesRegion === region ? routine : routine.map((slot) => ({
+    ...slot,
+    // Custom prices are user input, independent of merchant loading and region.
+    products: slot.products.map((product) => product.kind === "custom" ? product :
+      { ...product, price: null, merchant: "-", merchantLogo: "-", merchantLink: undefined }),
+  }));
+
   return {
-    routine,
+    routine: visibleRoutine,
     isLoaded,
     persistence,
     addProductToSlot,
+    addCustomProduct,
+    updateCustomProduct,
     removeProductFromSlot,
     clearRoutine,
     merchantOfferError,

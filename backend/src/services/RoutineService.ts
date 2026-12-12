@@ -1,3 +1,4 @@
+import { DEFAULT_REGION, type Region } from "../lib/region";
 import { RoutineRepository } from "../repositories/RoutineRepository";
 import { RoutineProductRepository } from "../repositories/RoutineProductRepository";
 import { ProductRepository } from "../repositories/ProductRepository";
@@ -157,13 +158,13 @@ export class RoutineService {
   }
 
   // GET featured routines
-  async getFeaturedRoutines(): Promise<FeaturedRoutineView[]> {
+  async getFeaturedRoutines(region: Region = DEFAULT_REGION): Promise<FeaturedRoutineView[]> {
     const featuredEntries = await this.routineRepository.getFeaturedEntries(20); // 20 sets the limit
     const routineIds = featuredEntries.map((entry) => Number(entry.routineId));
     const routines = await this.routineRepository.findManyByIds(routineIds);
     const [previewMap, priceMap] = await Promise.all([
       this.routineRepository.findPreviewImageUrlsForRoutines(routineIds, 4),
-      this.routineRepository.findTotalPricesForRoutineIds(routineIds),
+      this.routineRepository.findRegionalRoutineTotals(routineIds, region),
     ]);
 
     const routineMap = new Map(
@@ -182,18 +183,20 @@ export class RoutineService {
           author: routine.author,
           skinTypeTags: routine.skinTypeTags ?? [],
           previewImageUrls: previewMap.get(routine.id) ?? [],
-          estimatedTotalPrice: priceMap.get(routine.id) ?? 0,
+          estimatedTotalPrice: priceMap.get(routine.id)?.total ?? 0,
+          pricedProducts: priceMap.get(routine.id)?.pricedProducts ?? 0,
+          missingPriceCount: (priceMap.get(routine.id)?.totalProducts ?? 0) - (priceMap.get(routine.id)?.pricedProducts ?? 0),
         };
       })
       .filter(Boolean) as FeaturedRoutineView[];
   }
 
-  async getFeaturedCandidate(routineId: number): Promise<FeaturedRoutineCandidate | null> {
+  async getFeaturedCandidate(routineId: number, region: Region = DEFAULT_REGION): Promise<FeaturedRoutineCandidate | null> {
     const routine = await this.routineRepository.findById(String(routineId));
     if (!routine) return null;
     const [imageMap, priceMap] = await Promise.all([
       this.routineRepository.findPreviewImageUrlsForRoutines([routineId], 4),
-      this.routineRepository.findTotalPricesForRoutineIds([routineId]),
+      this.routineRepository.findRegionalRoutineTotals([routineId], region),
     ]);
     return {
       routineId,
@@ -201,7 +204,9 @@ export class RoutineService {
       authorLabel: routine.author?.name?.trim() ?? "",
       skinTypeTags: routine.skinTypeTags ?? [],
       previewImageUrls: imageMap.get(routineId) ?? [],
-      estimatedTotalPrice: priceMap.get(routineId) ?? 0,
+      estimatedTotalPrice: priceMap.get(routineId)?.total ?? 0,
+      pricedProducts: priceMap.get(routineId)?.pricedProducts ?? 0,
+      missingPriceCount: (priceMap.get(routineId)?.totalProducts ?? 0) - (priceMap.get(routineId)?.pricedProducts ?? 0),
     };
   }
 
@@ -219,6 +224,7 @@ export class RoutineService {
     tags: SkinType[];
     minPrice?: number;
     maxPrice?: number;
+    region?: Region;
   }): Promise<GuideRoutinePage> {
     return this.routineRepository.findGuidesPublic(options);
   }
@@ -305,6 +311,9 @@ export class RoutineService {
     const [item] = parseRoutineProductItems([productData], {
       fieldName: "items",
     });
+    if (item.productId === null) {
+      throw new RoutineProductValidationError("Save custom products when creating a routine with POST /api/routines/bulk");
+    }
     const [withLiveCategory] = await this.applyLiveProductCategories([item]);
     return this.routineProductRepository.create({
       routineId,
@@ -321,9 +330,15 @@ export class RoutineService {
     const existing = await this.routineProductRepository.findByRoutineId(
       routineId,
     );
+    if (existing.some((item) => item.productId === null)) {
+      throw new RoutineProductReplaceError("Cannot replace products in a routine containing custom items. Use the notes editor to update usage notes.");
+    }
     const items = await this.applyLiveProductCategories(
       parseRoutineProductItems(products, { fieldName: "products" }),
     );
+    if (items.some((item) => item.productId === null)) {
+      throw new RoutineProductValidationError("Save custom products when creating a routine with POST /api/routines/bulk");
+    }
 
     if (items.length === 0 && existing.length > 0 && !options?.confirmClear) {
       throw new RoutineProductReplaceError(
@@ -346,14 +361,15 @@ export class RoutineService {
     const existing = await this.routineProductRepository.findByRoutineId(
       routineId,
     );
-    const productIds = new Set(existing.map((row) => row.productId));
-
+    const targetedRows = new Set<number>();
     for (const update of updates) {
-      if (!productIds.has(update.productId)) {
-        throw new RoutineProductValidationError(
-          `Product ${update.productId} is not in this routine`,
-        );
-      }
+      const row = existing.find((item) => update.routineProductId !== undefined
+        ? item.id === update.routineProductId
+        : item.productId === update.productId);
+      if (!row) throw new RoutineProductValidationError("Product is not in this routine");
+      // Reject aliases targeting the same row so update order cannot silently win.
+      if (targetedRows.has(row.id)) throw new RoutineProductValidationError("Duplicate routine item target");
+      targetedRows.add(row.id);
     }
 
     const results = await this.routineProductRepository.updateNotesBatch(
@@ -419,16 +435,9 @@ export class RoutineService {
   async createRoutineWithProducts(
     data: CreateRoutineWithProductsInput,
   ): Promise<RoutineWithProducts> {
-    const routine = await this.routineRepository.create({
-      name: data.name,
-      description: data.description,
-      userId: data.userId,
-      skinTypeTags:
-        data.skinTypeTags !== undefined
-          ? sanitizeSkinTypeTags(data.skinTypeTags)
-          : undefined,
-    });
-
+    if (!data.name.trim()) {
+      throw new RoutineProductValidationError("Routine name is required");
+    }
     const items = await this.applyLiveProductCategories(
       parseRoutineProductItems(data.items, { fieldName: "items" }),
     );
@@ -437,18 +446,12 @@ export class RoutineService {
         "items must include at least one product",
       );
     }
-    await this.routineProductRepository.replaceAllForRoutine(
-      routine.id,
-      items,
-    );
-    const products = await this.routineProductRepository.findByRoutineId(
-      routine.id,
-    );
-
-    return {
-      ...routine,
-      products,
-    };
+    return this.routineRepository.createWithProducts({
+      name: data.name.trim(),
+      description: data.description,
+      userId: data.userId,
+      skinTypeTags: data.skinTypeTags !== undefined ? sanitizeSkinTypeTags(data.skinTypeTags) : undefined,
+    }, items);
   }
 
   // Overwrite client-sent category with live products.category before persisting join rows. 
@@ -457,11 +460,11 @@ export class RoutineService {
   ): Promise<Omit<CreateRoutineProductInput, "routineId">[]> {
     if (!items.length) return items;
 
-    const categories = await this.productRepository.findCategoriesByIds(
-      items.map((item) => item.productId),
-    );
+    const productIds = items.map((item) => item.productId).filter((id): id is number => id !== null);
+    const categories = productIds.length ? await this.productRepository.findCategoriesByIds(productIds) : new Map();
 
     return items.map((item) => {
+      if (item.productId === null) return item;
       const live = categories.get(item.productId);
       if (!live) {
         throw new RoutineProductValidationError(

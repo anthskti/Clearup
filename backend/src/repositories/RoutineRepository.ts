@@ -1,3 +1,4 @@
+import { currencyForRegion, DEFAULT_REGION, type Region } from "../lib/region";
 // Translates storage format to application format
 
 import RoutineModel from "../models/Routine";
@@ -11,6 +12,7 @@ import {
   RoutineProductWithDetails,
   GuideRoutineView,
   GuideRoutinePage,
+  CreateRoutineProductInput,
 } from "../types/routine";
 import {
   FeaturedRoutineEntryRow,
@@ -23,6 +25,42 @@ import { sanitizeSkinTypeTags } from "../types/routineSkinTypeTags";
 import { normalizeImageUrls } from "../lib/csvProductImport";
 import type { SkinType } from "../types/product";
 import sequelize from "../db";
+import { RoutineProductRepository } from "./RoutineProductRepository";
+import { CatalogSubmissionRepository } from "./CatalogSubmissionRepository";
+
+interface RegionalRoutineTotals {
+  total: number;
+  pricedProducts: number;
+  totalProducts: number;
+}
+
+// Reduce offers to one price per product before joining routine items, so multiple
+// retailers never multiply a product's contribution to the routine total.
+const REGIONAL_ROUTINE_TOTALS_CTE = `
+  WITH regional_product_prices AS (
+    SELECT "productId", MIN(price) AS price
+    FROM product_merchants
+    WHERE region = :region
+      AND price IS NOT NULL
+    GROUP BY "productId"
+  ),
+  regional_item_prices AS (
+    SELECT rp.*, CASE WHEN rp."productId" IS NULL
+      THEN CASE WHEN rp."customCurrency" = :currency THEN rp."customPrice" END
+      ELSE prices.price END AS "displayPrice"
+    FROM routine_products rp
+    LEFT JOIN regional_product_prices prices ON prices."productId" = rp."productId"
+  ),
+  regional_routine_totals AS (
+    SELECT
+      rp."routineId",
+      COALESCE(SUM(rp."displayPrice"), 0)::float AS total,
+      COUNT(rp."displayPrice")::int AS "pricedProducts",
+      COUNT(*)::int AS "totalProducts"
+    FROM regional_item_prices rp
+    GROUP BY rp."routineId"
+  )
+`;
 
 export class RoutineRepository {
   async countAll(): Promise<number> {
@@ -56,7 +94,7 @@ export class RoutineRepository {
     return routines.map((routine: any) => this.mapToRoutineType(routine));
   }
 
-  //Get Routines for a user with linked products (incl. imageUrls and price)
+  //Get routines for a user with linked products (regional prices load separately).
   async findByUserIdWithProducts(userId: string): Promise<RoutineWithProducts[]> {
     const routines = await RoutineModel.findAll({
       where: { userId },
@@ -69,6 +107,7 @@ export class RoutineRepository {
           order: [
             ["category", "ASC"],
             ["productId", "ASC"], // Stable sort (same products per routine).
+            ["id", "ASC"],
           ],
           include: [
             {
@@ -79,7 +118,6 @@ export class RoutineRepository {
                 "name",
                 "brand",
                 "category",
-                "price",
                 "imageUrls",
               ],
             },
@@ -112,6 +150,7 @@ export class RoutineRepository {
           order: [
             ["category", "ASC"],
             ["productId", "ASC"], // Same here, more stable
+            ["id", "ASC"],
           ],
           include: [
             {
@@ -312,6 +351,10 @@ export class RoutineRepository {
       if (!bucket || bucket.length >= limitPerRoutine) {
         continue;
       }
+      if (row.productId === null) {
+        bucket.push("/assets/clearupbottle.webp");
+        continue;
+      }
       const urls = normalizeImageUrls(
         (row as { product?: { imageUrls?: unknown } }).product?.imageUrls,
       );
@@ -329,36 +372,32 @@ export class RoutineRepository {
     return map;
   }
 
-  async findTotalPricesForRoutineIds(
+  async findRegionalRoutineTotals(
     routineIds: number[],
-  ): Promise<Map<number, number>> {
-    const map = new Map<number, number>();
-    for (const id of routineIds) {
-      map.set(id, 0);
-    }
-    if (!routineIds.length) {
-      return map;
-    }
-    const rows = (await sequelize.query(
-      `
-      SELECT rp."routineId" AS "routineId", COALESCE(SUM(p.price), 0)::float AS total
-      FROM routine_products rp
-      INNER JOIN products p ON p.id = rp."productId"
-      WHERE rp."routineId" IN (:routineIds)
-      GROUP BY rp."routineId"
-      `,
+    region: Region,
+  ): Promise<Map<number, RegionalRoutineTotals>> {
+    const totals = new Map<number, RegionalRoutineTotals>();
+    if (!routineIds.length) return totals;
+
+    const rows = await sequelize.query<RegionalRoutineTotals & { routineId: number }>(
+      `${REGIONAL_ROUTINE_TOTALS_CTE}
+      SELECT "routineId", total, "pricedProducts", "totalProducts"
+      FROM regional_routine_totals
+      WHERE "routineId" IN (:routineIds)`,
       {
-        replacements: { routineIds },
+        replacements: { routineIds, region, currency: currencyForRegion(region) },
         type: QueryTypes.SELECT,
       },
-    )) as { routineId: number; total: number }[];
-
+    );
     for (const row of rows) {
-      map.set(Number(row.routineId), Number(row.total) || 0);
+      totals.set(Number(row.routineId), {
+        total: Number(row.total) || 0,
+        pricedProducts: Number(row.pricedProducts) || 0,
+        totalProducts: Number(row.totalProducts) || 0,
+      });
     }
-    return map;
+    return totals;
   }
-
 
   // Public guides: only routines whose owner exists in `user` (registered accounts).
   // Stable newest-first order with optional tag and total-price filters.
@@ -368,8 +407,10 @@ export class RoutineRepository {
     tags: SkinType[];
     minPrice?: number;
     maxPrice?: number;
+    region?: Region;
   }): Promise<GuideRoutinePage> {
     const { limit, offset, tags, minPrice, maxPrice } = options;
+    const region = options.region ?? DEFAULT_REGION;
 
     const tagsClause =
       tags.length > 0
@@ -378,70 +419,52 @@ export class RoutineRepository {
             .join(",")}]::varchar[]`
         : "";
 
-    const routineTotalSql = `(
-      SELECT COALESCE(SUM(p.price), 0)
-      FROM routine_products rp
-      INNER JOIN products p ON p.id = rp."productId"
-      WHERE rp."routineId" = r.id
-    )`;
+    const hasMinPrice = minPrice !== undefined && Number.isFinite(minPrice) && minPrice > 0;
+    const hasMaxPrice = maxPrice !== undefined && Number.isFinite(maxPrice) && maxPrice >= 0;
 
-    const minPriceClause =
-      minPrice !== undefined &&
-      Number.isFinite(minPrice) &&
-      minPrice > 0
-        ? `AND ${routineTotalSql} >= :minPrice`
-        : "";
+    // Price filters require a complete total. Empty routines retain their zero total.
+    const completeRoutineClause = hasMinPrice || hasMaxPrice
+      ? 'AND COALESCE(totals."pricedProducts", 0) = COALESCE(totals."totalProducts", 0)'
+      : "";
+    const minPriceClause = hasMinPrice ? "AND COALESCE(totals.total, 0) >= :minPrice" : "";
+    const maxPriceClause = hasMaxPrice ? "AND COALESCE(totals.total, 0) <= :maxPrice" : "";
 
-    const maxPriceClause =
-      maxPrice !== undefined &&
-      Number.isFinite(maxPrice) &&
-      maxPrice >= 0
-        ? `AND ${routineTotalSql} <= :maxPrice`
-        : "";
-
-    const filterReplacements: Record<string, unknown> = {};
-    if (minPriceClause) {
-      filterReplacements.minPrice = minPrice;
-    }
-    if (maxPriceClause) {
-      filterReplacements.maxPrice = maxPrice;
-    }
+    const filterReplacements = {
+      region,
+      currency: currencyForRegion(region),
+      ...(hasMinPrice ? { minPrice } : {}),
+      ...(hasMaxPrice ? { maxPrice } : {}),
+    };
     const replacements = { ...filterReplacements, limit, offset };
 
-    const countRows = (await sequelize.query(
-      `
-      SELECT COUNT(*) AS total
+    // Count and page queries share exactly the same pricing and eligibility rules.
+    const eligibleRoutinesSql = `
       FROM routines r
       INNER JOIN "user" u ON u.id = r."userId"
+      LEFT JOIN regional_routine_totals totals ON totals."routineId" = r.id
       WHERE 1 = 1
       ${tagsClause}
+      ${completeRoutineClause}
       ${minPriceClause}
       ${maxPriceClause}
-      `,
-      {
-        replacements: filterReplacements,
-        type: QueryTypes.SELECT,
-      },
-    )) as { total: number | string }[];
+    `;
+
+    const countRows = await sequelize.query<{ total: number | string }>(
+      `${REGIONAL_ROUTINE_TOTALS_CTE}
+      SELECT COUNT(*) AS total
+      ${eligibleRoutinesSql}`,
+      { replacements: filterReplacements, type: QueryTypes.SELECT },
+    );
     const total = Number(countRows[0]?.total) || 0;
 
-    const idRows = (await sequelize.query(
-      `
+    const idRows = await sequelize.query<{ id: number }>(
+      `${REGIONAL_ROUTINE_TOTALS_CTE}
       SELECT r.id
-      FROM routines r
-      INNER JOIN "user" u ON u.id = r."userId"
-      WHERE 1 = 1
-      ${tagsClause}
-      ${minPriceClause}
-      ${maxPriceClause}
+      ${eligibleRoutinesSql}
       ORDER BY r."createdAt" DESC, r.id DESC
-      LIMIT :limit OFFSET :offset
-      `,
-      {
-        replacements,
-        type: QueryTypes.SELECT,
-      },
-    )) as { id: number }[];
+      LIMIT :limit OFFSET :offset`,
+      { replacements, type: QueryTypes.SELECT },
+    );
 
     const orderedIds = idRows.map((row) => row.id);
     if (!orderedIds.length) {
@@ -456,7 +479,7 @@ export class RoutineRepository {
 
     const [previewMap, priceMap] = await Promise.all([
       this.findPreviewImageUrlsForRoutines(orderedIds, 4),
-      this.findTotalPricesForRoutineIds(orderedIds),
+      this.findRegionalRoutineTotals(orderedIds, region),
     ]);
 
     const guideRoutines = sorted.map(
@@ -468,7 +491,9 @@ export class RoutineRepository {
         author: r.author,
         skinTypeTags: r.skinTypeTags ?? [],
         previewImageUrls: previewMap.get(r.id) ?? [],
-        estimatedTotalPrice: priceMap.get(r.id) ?? 0,
+        estimatedTotalPrice: priceMap.get(r.id)?.total ?? 0,
+        pricedProducts: priceMap.get(r.id)?.pricedProducts ?? 0,
+        missingPriceCount: (priceMap.get(r.id)?.totalProducts ?? 0) - (priceMap.get(r.id)?.pricedProducts ?? 0),
       }),
     );
     return { routines: guideRoutines, total };
@@ -480,12 +505,26 @@ export class RoutineRepository {
     description?: string;
     userId: string;
     skinTypeTags?: SkinType[];
-  }): Promise<Routine> {
+  }, transaction?: Transaction): Promise<Routine> {
     const routine = await RoutineModel.create({
       ...routineData,
       skinTypeTags: sanitizeSkinTypeTags(routineData.skinTypeTags ?? []),
-    });
+    }, { transaction });
     return this.mapToRoutineType(routine);
+  }
+
+  async createWithProducts(
+    routineData: { name: string; description?: string; userId: string; skinTypeTags?: SkinType[] },
+    items: Omit<CreateRoutineProductInput, "routineId">[],
+  ): Promise<RoutineWithProducts> {
+    const routineProducts = new RoutineProductRepository();
+    const submissions = new CatalogSubmissionRepository();
+    return sequelize.transaction(async (transaction) => {
+      const routine = await this.create(routineData, transaction);
+      const products = await routineProducts.createManyForRoutine(routine.id, items, transaction);
+      await submissions.createForCustomItems(products, transaction);
+      return { ...routine, products };
+    });
   }
 
   // PUT update a single routine by ID
@@ -556,6 +595,10 @@ export class RoutineRepository {
               id: rp.id,
               routineId: rp.routineId,
               productId: rp.productId,
+              customBrand: rp.customBrand ?? null,
+              customName: rp.customName ?? null,
+              customPrice: rp.customPrice == null ? null : Number(rp.customPrice),
+              customCurrency: rp.customCurrency ?? null,
               category: rp.category,
               amNote: rp.amNote,
               pmNote: rp.pmNote,
@@ -567,7 +610,6 @@ export class RoutineRepository {
                     name: rp.product.name,
                     brand: rp.product.brand,
                     category: rp.product.category,
-                    price: rp.product.price,
                     imageUrls: normalizeImageUrls(rp.product.imageUrls),
                   }
                 : undefined,

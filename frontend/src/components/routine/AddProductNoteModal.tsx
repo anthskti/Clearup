@@ -7,12 +7,13 @@ import { Check, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ProductCategory } from "@/types/product";
 import type { TimeOfDay } from "@/types/routine";
+import type { BuilderItemId } from "@/types/builder";
 
 const emptySubscribe = () => () => {};
 
 // Lean list for the picker — avoids passing full Product blobs into the modal.
 export type ModalProductOption = {
-  productId: number;
+  productId: BuilderItemId;
   name: string;
   brand: string;
   category: ProductCategory;
@@ -23,9 +24,9 @@ interface AddProductNoteModalProps {
   onClose: () => void;
   timeOfDay: TimeOfDay;
   products: ModalProductOption[];
-  excludedProductIds: number[];
+  excludedProductIds: BuilderItemId[];
   onConfirm: (
-    productId: number,
+    productId: BuilderItemId,
     category: ProductCategory,
     userNote: string,
   ) => void;
@@ -38,7 +39,7 @@ function AddProductNoteModalBody({
   excludedProductIds,
   onConfirm,
 }: Omit<AddProductNoteModalProps, "isOpen">) {
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [selectedId, setSelectedId] = useState<BuilderItemId | null>(null);
   const [userNote, setUserNote] = useState("");
   const dialogRef = useRef<HTMLDialogElement>(null);
   const id = useId();

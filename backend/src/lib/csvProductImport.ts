@@ -173,7 +173,7 @@ function stripCurrencyPrefix(raw: string): string {
   return raw
     .replace(/\u00a0/g, " ")
     .trim()
-    .replace(/^(?:CAD|CA\$?|\$)\s*/i, "");
+    .replace(/^(?:CAD|USD|CA\$?|US\$|\$)\s*/i, "");
 }
 
 export function parseScraperPrice(raw: string | undefined): number | undefined {
@@ -187,8 +187,15 @@ export function parseScraperPrice(raw: string | undefined): number | undefined {
 }
 
 /** Merchant offer CSV prices: undefined is invalid, null is the -1 sentinel. */
-export function parseOfferPrice(raw: string | undefined): number | null | undefined {
-  const value = raw ? stripCurrencyPrefix(raw) : "";
+export function parseOfferPrice(raw: string | undefined, currency?: "CAD" | "USD"): number | null | undefined {
+  const input = raw?.trim() ?? "";
+  const prefix = /^(CA\s*\$|CA\s+|CAD\s*|USD\s*|US\s*\$|\$)/i.exec(input)?.[0]?.toUpperCase().replace(/\s/g, "");
+  if (prefix) {
+    const prefixCurrency = prefix.startsWith("CA") || prefix === "CAD" ? "CAD" : prefix === "USD" || prefix === "US$" ? "USD" : undefined;
+    if (prefixCurrency && currency && prefixCurrency !== currency) return undefined;
+    if (prefix === "$" && !currency) return undefined;
+  }
+  const value = input ? stripCurrencyPrefix(input) : "";
   if (value === "-1") return null;
   if (!value) return undefined;
   if (!/^\d+(?:\.\d{1,2})?$/.test(value)) return undefined;

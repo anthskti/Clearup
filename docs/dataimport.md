@@ -1,18 +1,20 @@
 # Data import pipeline
 
-ClearUp accepts CSV uploads through the admin imports page and processes them asynchronously inside the same API server. The upload request returns promptly; progress and reports are saved in PostgreSQL. No separate worker service or import CLI command is needed.
+Clearup accepts CSV uploads through the admin imports page and processes them asynchronously inside the same API server. The upload request returns promptly; progress and reports are saved in PostgreSQL. No separate worker service or import CLI command is needed.
 
 ## From source data to catalog
 
 A separate datascraper produces CSV files. Review those files before uploading them through `/admin/imports`. Merchants must already exist; `bun run seed:merchants` is a separate, occasional setup command, not part of processing an upload.
 
-| Upload | Purpose | API endpoint |
-| --- | --- | --- |
-| Initialize Products | Create or update catalog fields and optionally the initial merchant offer | `POST /api/products/admin/import/csv` |
-| Add Merchant Offers | Add reviewed, matched offers to existing products | `POST /api/products/admin/import/offers` |
-| Refresh Prices | Update price and stock on existing offers, preserving their links | `POST /api/products/admin/import/prices` |
+| Upload              | Purpose                                                                   | API endpoint                             |
+| ------------------- | ------------------------------------------------------------------------- | ---------------------------------------- |
+| Initialize Products | Create or update catalog fields and optionally the initial merchant offer | `POST /api/products/admin/import/csv`    |
+| Add Merchant Offers | Add reviewed, matched offers to existing products                         | `POST /api/products/admin/import/offers` |
+| Refresh Prices      | Update price and stock on existing offers, preserving their links         | `POST /api/products/admin/import/prices` |
 
 See [catalog import formats](features/product-catalog-and-merchants.md#admin-import) for columns, price rules, and matching behavior.
+
+Offer records store only their region (`CA` or `US`). Currency is derived from the region. Add Merchant Offers and Refresh Prices require region; product initialization defaults to Canada/CAD when both region and currency are absent or blank. An optional CSV currency must match the region and is not stored. Currency-only rows are rejected, and price prefixes must match the region's currency. Historical unclassified offers remain excluded from regional comparisons.
 
 ## Accept, process, report
 

@@ -7,6 +7,7 @@ import { getPublicGuides } from "@/lib/routines";
 import { parseSkinTypeTagsFromParam } from "@/lib/routineSkinTypeTags";
 import { parsePageParam } from "@/lib/pagination";
 import { redirect } from "next/navigation";
+import { getRequestRegion } from "@/lib/region.server";
 
 export const metadata: Metadata = {
   title: "Community Routines | Clearup",
@@ -24,6 +25,7 @@ type Props = {
 
 export default async function CommunityRoutinesPage({ searchParams }: Props) {
   const sp = await searchParams;
+  const region = await getRequestRegion();
   const tagsParam = sp.tags?.trim() ?? "";
   const minPriceParam = sp.minPrice?.trim() ?? "";
   const maxPriceParam = sp.maxPrice?.trim() ?? "";
@@ -42,6 +44,7 @@ export default async function CommunityRoutinesPage({ searchParams }: Props) {
       maxPrice: maxPriceParam,
       limit,
       offset,
+      region,
     });
     routines = result.routines;
     total = result.total;
@@ -80,7 +83,7 @@ export default async function CommunityRoutinesPage({ searchParams }: Props) {
         </header>
 
         <GuidesFilters
-          key={`tags=${tagsParam}|min=${minPriceParam}|max=${maxPriceParam}`}
+          key={`region=${region}|tags=${tagsParam}|min=${minPriceParam}|max=${maxPriceParam}`}
           initialTags={initialTags}
           initialTagsParam={tagsParam}
           initialMinPrice={minPriceParam}

@@ -1,7 +1,8 @@
 "use client";
+
 import Link from "next/link";
 import { useCallback, useMemo, useState, useTransition } from "react";
-import { Plus, ExternalLink, X } from "lucide-react";
+import { Plus, ExternalLink, Pencil, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import ProceduralWave from "@/components/themes/ProceduralWave";
 import ProductImage from "@/components/ui/ProductImage";
@@ -23,6 +24,11 @@ import BuilderProductNotesSection from "@/components/routine/BuilderProductNotes
 import SaveRoutineModal from "@/components/routine/SaveRoutineModal";
 import { createRoutine } from "@/lib/routines";
 import type { ProductCategory } from "@/types/product";
+import { REGION_CONFIG } from "@/lib/region";
+import { useRegion } from "@/components/RegionProvider";
+import { MAX_BUILDER_PRODUCTS, type BuilderItemId, type CustomBuilderProduct } from "@/types/builder";
+import CustomProductModal, { type CustomProductDetails } from "@/components/routine/CustomProductModal";
+import { builderPriceInCurrency, summarizeBuilderProducts } from "@/lib/builderPricing";
 
 function AddCategoryProductLink({
   categoryId,
@@ -45,11 +51,14 @@ function AddCategoryProductLink({
 }
 
 export default function Builder() {
+  const region = useRegion();
   const {
     routine,
     isLoaded: routineLoaded,
     persistence: routinePersistence,
     removeProductFromSlot,
+    addCustomProduct,
+    updateCustomProduct,
     clearRoutine,
     merchantOfferError,
     isRetryingOffers,
@@ -65,6 +74,7 @@ export default function Builder() {
     updateProductNote,
     removeProductNote,
     removeNotesForProduct,
+    updateProductDetails,
     clearProductNotes,
   } = useBuilderProductNotes();
 
@@ -80,7 +90,7 @@ export default function Builder() {
   );
 
   const modalProducts = useMemo(() => {
-    const seen = new Set<number>();
+    const seen = new Set<BuilderItemId>();
     return routineProductOptions
       .filter(({ product }) => {
         if (seen.has(product.id)) return false;
@@ -102,7 +112,7 @@ export default function Builder() {
 
   const handleAddProductNote = useCallback(
     (
-      productId: number,
+      productId: BuilderItemId,
       category: (typeof routineProductOptions)[0]["category"],
       timeOfDay: "AM" | "PM",
       userNote: string,
@@ -117,7 +127,7 @@ export default function Builder() {
   );
 
   const handleRemoveProduct = useCallback(
-    (category: (typeof routine)[0]["id"], productId: number) => {
+    (category: (typeof routine)[0]["id"], productId: BuilderItemId) => {
       removeProductFromSlot(category, productId);
       removeNotesForProduct(productId);
     },
@@ -129,6 +139,7 @@ export default function Builder() {
   const sessionUnavailable = Boolean(sessionError && isTemporaryAuthError(sessionError));
   const [saveFeedback, setSaveFeedback] = useState<{ message: string; needsLogin?: boolean } | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [customModal, setCustomModal] = useState<{ product?: CustomBuilderProduct } | null>(null);
   const [, startSaveTransition] = useTransition(); // lowers priority update so UI is responsive (laggy since so much is being pushed.)
 
   const handleCloseSaveModal = useCallback(() => setIsModalOpen(false), []);
@@ -181,18 +192,24 @@ export default function Builder() {
     startSaveTransition(() => setIsModalOpen(true));
   };
 
-  const totalPrice = routine.reduce(
-    (acc, step) =>
-      acc + step.products.reduce((s, p) => s + (p.price ?? 0), 0),
-    0,
-  );
-  const hasPricedProduct = routine.some((step) =>
-    step.products.some((product) => product.price != null),
-  );
-  const totalItems = routine.reduce(
-    (acc, step) => acc + step.products.length,
-    0,
-  );
+  const currency = REGION_CONFIG[region].currency;
+  const allProducts = routine.flatMap((slot) => slot.products);
+  const totalItems = allProducts.length;
+  const pricing = summarizeBuilderProducts(allProducts, currency);
+  const canManageCustom = Boolean(session && !sessionPending && !sessionUnavailable);
+
+  const handleSaveCustomProduct = (details: CustomProductDetails) => {
+    if (!canManageCustom) return;
+    if (customModal?.product) {
+      const product = customModal.product;
+      updateCustomProduct(product.id, details.category, details);
+      updateProductDetails({ ...product, ...details }, details.category);
+    } else if (totalItems < MAX_BUILDER_PRODUCTS) {
+      addCustomProduct(details.category, details);
+    } else {
+      setSaveFeedback({ message: `A routine can contain up to ${MAX_BUILDER_PRODUCTS} products.` });
+    }
+  };
 
   // Don't render until hooks are loaded
   if (!routineLoaded || !notesLoaded || !tagsLoaded) {
@@ -263,6 +280,16 @@ export default function Builder() {
           />
         )}
 
+        {customModal && canManageCustom && (
+          <CustomProductModal
+            isOpen
+            initialProduct={customModal.product}
+            defaultCurrency={currency}
+            onSave={handleSaveCustomProduct}
+            onClose={() => setCustomModal(null)}
+          />
+        )}
+
         {/* Table header */}
         <div className="hidden md:grid grid-cols-12 gap-4 text-zinc-600 font-semibold text-sm border-b border-zinc-200 px-2 pb-2 mb-2">
           <div className="col-span-2">Category</div>
@@ -298,10 +325,10 @@ export default function Builder() {
                 {/* Mobile Price Display */}
                 {step.products.length > 0 && (
                   <span className="md:hidden font-bold text-zinc-900">
-                    {step.products.some((product) => product.price != null)
+                    {step.products.some((product) => builderPriceInCurrency(product, currency) !== null)
                       ? `$${step.products
-                          .reduce((s, p) => s + (p.price ?? 0), 0)
-                          .toFixed(2)}`
+                          .reduce((sum, product) => sum + (builderPriceInCurrency(product, currency) ?? 0), 0)
+                          .toFixed(2)}${step.products.some((product) => builderPriceInCurrency(product, currency) === null) ? " partial" : ""}`
                       : "-"}
                   </span>
                 )}
@@ -309,21 +336,21 @@ export default function Builder() {
 
               {step.products.length > 0 ? (
                 <>
-                  {step.products.map((prod, productIndex) => (
+                  {step.products.map((prod) => (
                     <div
-                      key={`${step.id}-${prod.id}-${productIndex}`}
+                      key={prod.id}
                       className="col-span-1 md:contents"
                     >
                       <div className="flex items-center gap-4 md:col-span-7 md:col-start-3">
-                        <div className="w-12 h-12 md:w-16 md:h-16 bg-zinc-100 rounded-md border border-zinc-200 shrink-0 overflow-hidden">
+                        <div className={`w-12 h-12 md:w-16 md:h-16 ${prod.kind === "custom" ? "bg-white" : "bg-zinc-100"} rounded-md border border-zinc-200 shrink-0 overflow-hidden`}>
                           {prod.imageUrls && prod.imageUrls[0] ? (
                             <ProductImage
                               src={prod.imageUrls[0]}
                               alt={prod.name}
                               width={64}
                               height={64}
-                              className="w-full h-full object-cover"
-                              sizes="64px"
+                              className={prod.kind === "custom" ? "w-full h-full object-contain p-2 md:p-2.5" : "w-full h-full object-cover"}
+                              sizes="(min-width: 768px) 64px, 48px"
                             />
                           ) : (
                             <div className="w-full h-full bg-zinc-200" />
@@ -331,22 +358,46 @@ export default function Builder() {
                         </div>
 
                         <div className="grow min-w-0">
-                          <Link
-                            href={`/product/id/${prod.id}`}
-                            aria-label={`${prod.brand} ${prod.name}`}
-                            className="block text-sm leading-5 hover:underline hover:text-blue-800 transition-colors"
-                          >
-                            <span className="font-medium text-zinc-600">{prod.brand}</span>
-                            <span aria-hidden="true" className="mx-1 mb-[0.12em] inline-block size-0.5 shrink-0 rounded-full bg-zinc-500 align-middle" />
-                            <span className="font-semibold text-zinc-900">{prod.name}</span>
-                          </Link>
-                          <div className="md:hidden text-xs text-zinc-500 mt-1 flex items-center gap-1">
-                            via {prod.merchant || "Unknown"}{" "}
-                            <ExternalLink size={10} />
-                          </div>
+                          {prod.kind === "custom" ? (
+                            <div className="text-sm leading-5">
+                              <span className="font-medium text-zinc-600">{prod.brand}</span>
+                              <span aria-hidden="true" className="mx-1 mb-[0.12em] inline-block size-0.5 shrink-0 rounded-full bg-zinc-500 align-middle" />
+                              <span className="font-semibold text-zinc-900">{prod.name}</span>
+                              <p className="mt-1 text-xs text-zinc-600">Custom product</p>
+                              <p className="mt-1 text-xs text-zinc-600 md:hidden">
+                                {prod.price === null ? "-" : `${prod.currency} $${prod.price.toFixed(2)} · User-entered price`}
+                              </p>
+                            </div>
+                          ) : (
+                            <>
+                              <Link
+                                href={`/product/id/${prod.id}`}
+                                aria-label={`${prod.brand} ${prod.name}`}
+                                className="block text-sm leading-5 hover:underline hover:text-blue-800 transition-colors"
+                              >
+                                <span className="font-medium text-zinc-600">{prod.brand}</span>
+                                <span aria-hidden="true" className="mx-1 mb-[0.12em] inline-block size-0.5 shrink-0 rounded-full bg-zinc-500 align-middle" />
+                                <span className="font-semibold text-zinc-900">{prod.name}</span>
+                              </Link>
+                              <div className="mt-1 flex items-center gap-1 text-xs text-zinc-500 md:hidden">
+                                via {prod.merchant || "Unknown"} <ExternalLink size={10} />
+                              </div>
+                            </>
+                          )}
                         </div>
 
-                        <div className="shrink-0">
+                        <div className="flex shrink-0">
+                          {prod.kind === "custom" && (
+                            <button
+                              type="button"
+                              aria-label={`Edit ${prod.brand} ${prod.name}`}
+                              disabled={!canManageCustom}
+                              onClick={() => setCustomModal({ product: prod })}
+                              className="flex size-11 items-center justify-center rounded-md text-zinc-600 hover:bg-zinc-100 disabled:opacity-50"
+                            >
+                              <Pencil size={16} aria-hidden="true" />
+                            </button>
+                          )}
                           <button
                             type="button"
                             aria-label={`Remove ${prod.brand} ${prod.name}`}
@@ -361,7 +412,9 @@ export default function Builder() {
                       </div>
 
                       <div className="hidden md:flex md:col-span-1 items-center justify-center">
-                        <div className="flex items-center gap-2 p-3 bg-white border border-zinc-200 rounded text-xs font-bold text-zinc-700 shadow-sm">
+                        {prod.kind === "custom" ? (
+                          <span className="text-xs text-zinc-500">—</span>
+                        ) : <div className="flex items-center gap-2 p-3 bg-white border border-zinc-200 rounded text-xs font-bold text-zinc-700 shadow-sm">
                           {prod.merchantLogo &&
                           prod.merchantLogo.startsWith("http") ? (
                             <ProductImage
@@ -377,11 +430,14 @@ export default function Builder() {
                               ?
                             </div>
                           )}
-                        </div>
+                        </div>}
                       </div>
 
-                      <div className="hidden md:block md:col-span-2 text-right text-lg font-bold text-zinc-900">
-                        {prod.price == null ? "-" : `$${prod.price.toFixed(2)}`}
+                      <div className="hidden text-right text-lg font-bold text-zinc-900 md:col-span-2 md:block">
+                        {prod.price === null ? "-" : `${prod.kind === "custom" ? prod.currency : currency} $${prod.price.toFixed(2)}`}
+                        {prod.kind === "custom" && prod.price !== null && (
+                          <p className="mt-1 text-xs font-normal text-zinc-600">User-entered price</p>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -411,6 +467,37 @@ export default function Builder() {
               )}
             </div>
           ))}
+        </div>
+        <div className="mt-4 flex flex-col items-start">
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-sm text-zinc-600">Don’t see your product?</p>
+            <Button
+              type="button"
+              aria-label="Add a custom product"
+              variant="outline"
+              className="min-h-11 border-zinc-300 bg-white text-[#0e4a84] hover:border-[#0e4a84] hover:bg-blue-50"
+              disabled={sessionPending || sessionUnavailable || totalItems >= MAX_BUILDER_PRODUCTS}
+              onClick={() => {
+                setSaveFeedback(null);
+                if (!session) {
+                  setSaveFeedback({ message: "Log in to add a custom product.", needsLogin: true });
+                  return;
+                }
+                setCustomModal({});
+              }}
+            >
+              <Plus size={16} aria-hidden="true" />
+              Add it
+            </Button>
+          </div>
+          {totalItems >= MAX_BUILDER_PRODUCTS && (
+            <p className="mt-2 text-sm text-zinc-600">A routine can contain up to {MAX_BUILDER_PRODUCTS} products.</p>
+          )}
+          {!sessionPending && !sessionUnavailable && !session && (
+            <p className="mt-2 text-sm text-zinc-600">
+              <Link href="/login" className="font-medium text-[#0e4a84] underline">Log in</Link> to add a custom product.
+            </p>
+          )}
         </div>
         <BuilderProductNotesSection
           modalProducts={modalProducts}
@@ -446,8 +533,13 @@ export default function Builder() {
                 Estimated total
               </div>
               <div className="text-2xl font-extrabold text-black">
-                {hasPricedProduct ? `CA $${totalPrice.toFixed(2)}` : "-"}
+                {pricing.priced > 0 ? `${currency} $${pricing.total.toFixed(2)}` : "-"}
               </div>
+              {pricing.missing > 0 && (
+                <p className="mt-1 text-xs text-zinc-500">Partial total · {pricing.missing} price{pricing.missing === 1 ? "" : "s"} unavailable in {currency}</p>
+              )}
+              {pricing.userPriced > 0 && <p className="mt-1 text-xs text-zinc-500">Includes user-entered prices</p>}
+              {pricing.otherCurrency > 0 && <p className="mt-1 text-xs text-zinc-500">Prices in another currency are excluded.</p>}
             </div>
             <div className="flex gap-3">
               <span className="hidden sm:flex items-center text-sm font-medium text-zinc-500 mr-2">

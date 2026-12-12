@@ -1,8 +1,9 @@
 import sequelize from "../db";
-import { Op } from "sequelize";
+import { Op, type Transaction } from "sequelize";
 import RoutineProductModel from "../models/RoutineProduct";
 import type { RoutineNoteUpdateInput } from "../lib/routineProductNotes";
 import { toNoteOnlyPatch } from "../lib/routineProductNotes";
+import { RoutineProductValidationError } from "../lib/routineProductParse";
 import type { ProductCategory } from "../types/product";
 import {
   CreateRoutineProductInput,
@@ -19,9 +20,23 @@ export class RoutineProductRepository {
       order: [
         ["category", "ASC"],
         ["productId", "ASC"],
+        ["id", "ASC"],
       ],
     });
     return routineProducts.map((rp: any) => this.mapToRoutineProductType(rp));
+  }
+
+  // New routine saves insert directly; they never replace or delete existing rows.
+  async createManyForRoutine(
+    routineId: number,
+    items: Omit<CreateRoutineProductInput, "routineId">[],
+    transaction: Transaction,
+  ): Promise<RoutineProduct[]> {
+    const rows = await RoutineProductModel.bulkCreate(
+      items.map((item) => ({ routineId, ...item })),
+      { transaction, returning: true },
+    );
+    return rows.map((row) => this.mapToRoutineProductType(row));
   }
 
   // Full replace of all junction rows for a routine (used on builder save / edit). 
@@ -52,14 +67,19 @@ export class RoutineProductRepository {
       for (const entry of updates) {
         const patch = toNoteOnlyPatch(entry);
         const [rows, updatedRows] = await RoutineProductModel.update(patch, {
-          where: { routineId, productId: entry.productId },
+          where: { routineId, ...(entry.routineProductId !== undefined
+            ? { id: entry.routineProductId } : { productId: entry.productId }) },
           returning: true,
           transaction,
         });
         const row = Array.isArray(updatedRows) ? updatedRows[0] : updatedRows;
-        if (rows > 0 && row) {
-          updated.push(this.mapToRoutineProductType(row));
+        // Reject inside the managed transaction so earlier updates roll back too.
+        if (rows !== 1 || !row) {
+          throw new RoutineProductValidationError(
+            "One or more routine products could not be updated",
+          );
         }
+        updated.push(this.mapToRoutineProductType(row));
       }
       return updated;
     });
@@ -151,6 +171,10 @@ export class RoutineProductRepository {
       id: dbRoutineProduct.id,
       routineId: dbRoutineProduct.routineId,
       productId: dbRoutineProduct.productId,
+      customBrand: dbRoutineProduct.customBrand ?? null,
+      customName: dbRoutineProduct.customName ?? null,
+      customPrice: dbRoutineProduct.customPrice == null ? null : Number(dbRoutineProduct.customPrice),
+      customCurrency: dbRoutineProduct.customCurrency ?? null,
       category: dbRoutineProduct.category,
       amNote: dbRoutineProduct.amNote,
       pmNote: dbRoutineProduct.pmNote,

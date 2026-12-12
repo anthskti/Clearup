@@ -5,10 +5,11 @@ import {
   useSyncExternalStore,
 } from "react";
 import type {
+  BuilderItemId,
   BuilderProductNoteEntry,
   RoutineNoteDisplay,
 } from "@/types/builder";
-import type { Product, ProductCategory } from "@/types/product";
+import type { ProductCategory } from "@/types/product";
 import type { TimeOfDay } from "@/types/routine";
 import { useBuilderDraftPersistence } from "@/hooks/useBuilderDraftPersistence";
 
@@ -16,7 +17,7 @@ const STORAGE_KEY = "builder-product-notes";
 const emptySubscribe = () => () => {};
 
 function emptyEntry(
-  product: Pick<Product, "id" | "name" | "brand">,
+  product: { id: BuilderItemId; name: string; brand: string },
   category: ProductCategory,
 ): BuilderProductNoteEntry {
   return {
@@ -96,7 +97,16 @@ function readStoredEntries(): BuilderProductNoteEntry[] {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as BuilderProductNoteEntry[]) : [];
+    return Array.isArray(parsed) ? parsed.filter((entry): entry is BuilderProductNoteEntry => {
+      if (!entry || typeof entry !== "object") return false;
+      const validId = typeof entry.productId === "number"
+        ? Number.isSafeInteger(entry.productId) && entry.productId > 0
+        : typeof entry.productId === "string" && entry.productId.startsWith("custom:");
+      const validStep = (step: unknown) => step === null || (typeof step === "number" && Number.isSafeInteger(step) && step > 0);
+      return validId && typeof entry.productName === "string" && typeof entry.productBrand === "string" &&
+        typeof entry.category === "string" && typeof entry.amNote === "string" && typeof entry.pmNote === "string" &&
+        validStep(entry.amStepOrder) && validStep(entry.pmStepOrder);
+    }) : [];
   } catch (e) {
     console.error("Failed to parse product notes", e);
     return [];
@@ -117,7 +127,7 @@ export function useBuilderProductNotes() {
 
   const addProductNote = useCallback(
     (
-      product: Pick<Product, "id" | "name" | "brand">,
+      product: { id: BuilderItemId; name: string; brand: string },
       category: ProductCategory,
       timeOfDay: TimeOfDay,
       userNote: string,
@@ -161,7 +171,7 @@ export function useBuilderProductNotes() {
   );
 
   const updateProductNote = useCallback(
-    (productId: number, timeOfDay: TimeOfDay, userNote: string) => {
+    (productId: BuilderItemId, timeOfDay: TimeOfDay, userNote: string) => {
       setEntries((prev) =>
         prev.map((e) => {
           if (e.productId !== productId) return e;
@@ -175,7 +185,7 @@ export function useBuilderProductNotes() {
   );
 
   const removeProductNote = useCallback(
-    (productId: number, timeOfDay: TimeOfDay) => {
+    (productId: BuilderItemId, timeOfDay: TimeOfDay) => {
       setEntries((prev) => {
         const updated = prev.map((e) => {
           if (e.productId !== productId) return e;
@@ -189,8 +199,16 @@ export function useBuilderProductNotes() {
     [],
   );
 
-  const removeNotesForProduct = useCallback((productId: number) => {
-    setEntries((prev) => prev.filter((e) => e.productId !== productId));
+  const removeNotesForProduct = useCallback((productId: BuilderItemId) => {
+    setEntries((prev) => reindexAll(prev.filter((e) => e.productId !== productId)));
+  }, []);
+
+  const updateProductDetails = useCallback((
+    product: { id: BuilderItemId; name: string; brand: string },
+    category: ProductCategory,
+  ) => {
+    setEntries((prev) => prev.map((entry) => entry.productId === product.id
+      ? { ...entry, productName: product.name, productBrand: product.brand, category } : entry));
   }, []);
 
   const clearProductNotes = useCallback(() => {
@@ -225,6 +243,7 @@ export function useBuilderProductNotes() {
     updateProductNote,
     removeProductNote,
     removeNotesForProduct,
+    updateProductDetails,
     clearProductNotes,
   };
 }

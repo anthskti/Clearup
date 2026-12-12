@@ -1,9 +1,33 @@
-import type { ProductCategory } from "./product";
+import type { Product, ProductCategory } from "./product";
 import type { TimeOfDay } from "./routine";
+import type { Currency } from "@/lib/region";
+
+export type BuilderItemId = number | `custom:${string}`;
+export type CustomBuilderProduct = {
+  id: `custom:${string}`;
+  kind: "custom";
+  name: string;
+  brand: string;
+  category: ProductCategory;
+  price: number | null;
+  currency: Currency | null;
+  imageUrls: string[];
+};
+
+export type CatalogBuilderProduct = Omit<Product, "price"> & {
+  kind?: "catalog";
+  price: number | null;
+  merchant?: string;
+  merchantLogo?: string;
+  merchantLink?: string;
+};
+
+export type BuilderProduct = CatalogBuilderProduct | CustomBuilderProduct;
+export const MAX_BUILDER_PRODUCTS = 20;
 
 // Builder draft: one entry per product, flat AM/PM fields (matches API).
 export type BuilderProductNoteEntry = {
-  productId: number;
+  productId: BuilderItemId;
   productName: string;
   productBrand: string;
   category: ProductCategory;
@@ -15,7 +39,7 @@ export type BuilderProductNoteEntry = {
 
 // UI list item for one AM or PM column (derived from BuilderProductNoteEntry). 
 export type RoutineNoteDisplay = {
-  productId: number;
+  productId: BuilderItemId;
   timeOfDay: TimeOfDay;
   stepOrder: number;
   userNote: string;
@@ -25,8 +49,23 @@ export type RoutineNoteDisplay = {
 };
 
 // API payload for one product in a routine (bulk save / upsert). 
-export type RoutineProductInput = {
-  productId: number;
+export type RoutineProductSourceInput =
+  | {
+      productId: number;
+      customBrand?: never;
+      customName?: never;
+      customPrice?: never;
+      customCurrency?: never;
+    }
+  | {
+      productId?: null;
+      customBrand: string;
+      customName: string;
+      customPrice?: number | null;
+      customCurrency?: Currency | null;
+    };
+
+export type RoutineProductInput = RoutineProductSourceInput & {
   category: ProductCategory;
   amNote?: string | null;
   pmNote?: string | null;

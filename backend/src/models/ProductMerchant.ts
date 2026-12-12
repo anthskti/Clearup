@@ -6,6 +6,7 @@ interface ProductMerchantAttributes {
   id: number;
   productId: number;
   merchantId: number;
+  region: string | null;
   website: string;
   price: number | null;
   stock: boolean;
@@ -14,7 +15,7 @@ interface ProductMerchantAttributes {
 }
 
 interface ProductMerchantCreationAttributes
-  extends Optional<ProductMerchantAttributes, "id" | "lastUpdated"> {}
+  extends Optional<ProductMerchantAttributes, "id" | "lastUpdated" | "region"> {}
 class ProductMerchant
   extends Model<ProductMerchantCreationAttributes>
   implements ProductMerchantAttributes
@@ -22,6 +23,7 @@ class ProductMerchant
   declare id: number;
   declare productId: number;
   declare merchantId: number;
+  declare region: string | null;
   declare website: string;
   declare price: number | null;
   declare stock: boolean;
@@ -45,6 +47,7 @@ ProductMerchant.init(
       type: DataTypes.INTEGER,
       allowNull: false,
     },
+    region: { type: DataTypes.STRING(2), allowNull: true },
     website: { type: DataTypes.STRING, allowNull: false },
     price: {
       type: DataTypes.FLOAT,

@@ -1,6 +1,7 @@
 // Routine DTO for application communication
 
 import { Product, ProductCategory, SkinType } from "./product";
+import type { Currency } from "../lib/region";
 
 // Public author summary for routine cards and guide headers (from `User` join). 
 export interface RoutineAuthor {
@@ -24,7 +25,11 @@ export interface Routine {
 export interface RoutineProduct {
   id: number;
   routineId: number;
-  productId: number;
+  productId: number | null;
+  customBrand: string | null;
+  customName: string | null;
+  customPrice: number | null;
+  customCurrency: Currency | null;
   category: ProductCategory;
   amNote: string | null;
   pmNote: string | null;
@@ -32,18 +37,25 @@ export interface RoutineProduct {
   pmStepOrder: number | null;
 }
 
-export type CreateRoutineProductInput = {
-  routineId: number;
-  productId: number;
-  category: ProductCategory;
-  amNote: string | null;
-  pmNote: string | null;
-  amStepOrder: number | null;
-  pmStepOrder: number | null;
-};
+export type CreateRoutineProductInput = Omit<RoutineProduct, "id">;
 
-export type AddRoutineProductInput = {
-  productId: number;
+export type RoutineProductSourceInput =
+  | {
+      productId: number;
+      customBrand?: never;
+      customName?: never;
+      customPrice?: never;
+      customCurrency?: never;
+    }
+  | {
+      productId?: null;
+      customBrand: string;
+      customName: string;
+      customPrice?: number | null;
+      customCurrency?: Currency | null;
+    };
+
+export type AddRoutineProductInput = RoutineProductSourceInput & {
   category: ProductCategory;
   amNote?: string | null;
   pmNote?: string | null;
@@ -58,7 +70,7 @@ export type CreateRoutineWithProductsInput = {
   description?: string;
   userId: string;
   skinTypeTags?: unknown;
-  items: AddRoutineProductInput[];
+  items: unknown;
 };
 
 export type UpdateRoutineProductInput = Partial<
@@ -68,7 +80,7 @@ export type UpdateRoutineProductInput = Partial<
 export type RoutineProductWithDetails = RoutineProduct & {
   product?: Pick<
     Product,
-    "id" | "name" | "brand" | "category" | "price" | "imageUrls"
+    "id" | "name" | "brand" | "category" | "imageUrls"
   >;
 };
 
@@ -85,8 +97,10 @@ export type GuideRoutineView = {
   author?: RoutineAuthor;
   skinTypeTags: SkinType[];
   previewImageUrls: string[];
-  /** Sum of linked product prices (CAD in catalog). */
+  /** Sum of available selected-region offer prices; may be partial. */
   estimatedTotalPrice: number;
+  pricedProducts: number;
+  missingPriceCount: number;
 };
 
 export type GuideRoutinePage = {

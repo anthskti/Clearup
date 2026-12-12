@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import type { RoutineNoteDisplay } from "@/types/builder";
 import type { ProductCategory } from "@/types/product";
 import type { TimeOfDay } from "@/types/routine";
+import type { BuilderItemId } from "@/types/builder";
 import AddProductNoteModal, {
   type ModalProductOption,
 } from "./AddProductNoteModal";
@@ -16,13 +17,13 @@ interface BuilderProductNotesSectionProps {
   morningNotes: RoutineNoteDisplay[];
   eveningNotes: RoutineNoteDisplay[];
   onAddNote: (
-    productId: number,
+    productId: BuilderItemId,
     category: ProductCategory,
     timeOfDay: TimeOfDay,
     userNote: string,
   ) => void;
-  onUpdateNote: (productId: number, timeOfDay: TimeOfDay, userNote: string) => void;
-  onRemoveNote: (productId: number, timeOfDay: TimeOfDay) => void;
+  onUpdateNote: (productId: BuilderItemId, timeOfDay: TimeOfDay, userNote: string) => void;
+  onRemoveNote: (productId: BuilderItemId, timeOfDay: TimeOfDay) => void;
 }
 
 const NoteColumn = memo(function NoteColumn({
@@ -45,8 +46,8 @@ const NoteColumn = memo(function NoteColumn({
   hasProducts: boolean;
   availableCount: number;
   onAddClick: () => void;
-  onUpdateNote: (productId: number, timeOfDay: TimeOfDay, userNote: string) => void;
-  onRemoveNote: (productId: number, timeOfDay: TimeOfDay) => void;
+  onUpdateNote: (productId: BuilderItemId, timeOfDay: TimeOfDay, userNote: string) => void;
+  onRemoveNote: (productId: BuilderItemId, timeOfDay: TimeOfDay) => void;
 }) {
   const id = useId();
   const unavailable = !hasProducts
