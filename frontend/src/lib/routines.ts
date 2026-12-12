@@ -290,7 +290,7 @@ export const saveRoutineNotes = async (
 
 export const addProductToRoutine = async (
   routineId: number,
-  item: RoutineProductInput,
+  item: Extract<RoutineProductInput, { productId: number }>,
 ): Promise<void> => {
   const res = await fetch(`${API_URL}/api/routines/id/${routineId}/products`, {
     method: "POST",

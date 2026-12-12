@@ -6,6 +6,8 @@
 
 ## 1. Entity-Relationship (ER) Diagram
 
+Custom routine items can be added and edited in the builder, then saved with catalog review submissions through the bulk-create API. Saved routines display custom items, include matching-currency custom prices, and support notes by routine-item ID. Admins review normalized brand/name groups, track research, complete or dismiss suggestions, and export tracking ID/brand/name research lists at `/admin/catalog-submissions`; these actions leave routine items unchanged.
+
 > Models live in `backend/src/models/`. Associations are wired in `backend/src/associations.ts`.
 > Better Auth owns `user`, `account`, `session`, and `verification` (managed via its own `pg` Pool).
 > Application logic owns the remaining tables.
@@ -108,12 +110,28 @@ erDiagram
     ROUTINE_PRODUCT {
         int     id              PK "join table"
         int     routineId       FK
-        int     productId       FK
-        string  category        "ENUM — denormalized; display uses products.category"
+        int     productId       FK "nullable for custom routine item"
+        string  customBrand     "nullable; custom item snapshot"
+        string  customName      "nullable; custom item snapshot"
+        decimal customPrice     "nullable; user-entered whole-product price"
+        string  customCurrency  "nullable; CAD | USD; paired with customPrice"
+        string  category        "ENUM — catalog category or user-selected custom category"
         text    amNote          "AM usage note"
         text    pmNote          "PM usage note"
         int     amStepOrder
         int     pmStepOrder
+        date    createdAt
+        date    updatedAt
+    }
+
+    CATALOG_SUBMISSION {
+        int     id                      PK
+        uuid    trackingId              UK "immutable UUIDv7 for external tracking"
+        int     sourceRoutineProductId  FK "nullable; SET NULL; unique when present"
+        string  brand                   "snapshot"
+        string  name                    "snapshot"
+        string  category                "snapshot"
+        string  status                  "pending | exported | dismissed"
         date    createdAt
         date    updatedAt
     }
@@ -201,7 +219,8 @@ erDiagram
     %% Core app relations (CASCADE on delete)
     USER         ||--o{  ROUTINE          : "has many (CASCADE)"
     ROUTINE      ||--o{  ROUTINE_PRODUCT  : "has many (CASCADE)"
-    PRODUCT      ||--o{  ROUTINE_PRODUCT  : "used in"
+    PRODUCT      o|--o{  ROUTINE_PRODUCT  : "used in"
+    ROUTINE_PRODUCT o|--o| CATALOG_SUBMISSION : "optional source; snapshot survives deletion"
     ROUTINE      }o--o{  PRODUCT          : "belongsToMany via ROUTINE_PRODUCT"
 
     %% Merchant relations

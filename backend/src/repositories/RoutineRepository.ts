@@ -1,4 +1,4 @@
-import { DEFAULT_REGION, type Region } from "../lib/region";
+import { currencyForRegion, DEFAULT_REGION, type Region } from "../lib/region";
 // Translates storage format to application format
 
 import RoutineModel from "../models/Routine";
@@ -12,6 +12,7 @@ import {
   RoutineProductWithDetails,
   GuideRoutineView,
   GuideRoutinePage,
+  CreateRoutineProductInput,
 } from "../types/routine";
 import {
   FeaturedRoutineEntryRow,
@@ -24,6 +25,8 @@ import { sanitizeSkinTypeTags } from "../types/routineSkinTypeTags";
 import { normalizeImageUrls } from "../lib/csvProductImport";
 import type { SkinType } from "../types/product";
 import sequelize from "../db";
+import { RoutineProductRepository } from "./RoutineProductRepository";
+import { CatalogSubmissionRepository } from "./CatalogSubmissionRepository";
 
 interface RegionalRoutineTotals {
   total: number;
@@ -41,15 +44,20 @@ const REGIONAL_ROUTINE_TOTALS_CTE = `
       AND price IS NOT NULL
     GROUP BY "productId"
   ),
+  regional_item_prices AS (
+    SELECT rp.*, CASE WHEN rp."productId" IS NULL
+      THEN CASE WHEN rp."customCurrency" = :currency THEN rp."customPrice" END
+      ELSE prices.price END AS "displayPrice"
+    FROM routine_products rp
+    LEFT JOIN regional_product_prices prices ON prices."productId" = rp."productId"
+  ),
   regional_routine_totals AS (
     SELECT
       rp."routineId",
-      COALESCE(SUM(prices.price), 0)::float AS total,
-      COUNT(prices.price)::int AS "pricedProducts",
+      COALESCE(SUM(rp."displayPrice"), 0)::float AS total,
+      COUNT(rp."displayPrice")::int AS "pricedProducts",
       COUNT(*)::int AS "totalProducts"
-    FROM routine_products rp
-    INNER JOIN products p ON p.id = rp."productId"
-    LEFT JOIN regional_product_prices prices ON prices."productId" = p.id
+    FROM regional_item_prices rp
     GROUP BY rp."routineId"
   )
 `;
@@ -99,6 +107,7 @@ export class RoutineRepository {
           order: [
             ["category", "ASC"],
             ["productId", "ASC"], // Stable sort (same products per routine).
+            ["id", "ASC"],
           ],
           include: [
             {
@@ -141,6 +150,7 @@ export class RoutineRepository {
           order: [
             ["category", "ASC"],
             ["productId", "ASC"], // Same here, more stable
+            ["id", "ASC"],
           ],
           include: [
             {
@@ -341,6 +351,10 @@ export class RoutineRepository {
       if (!bucket || bucket.length >= limitPerRoutine) {
         continue;
       }
+      if (row.productId === null) {
+        bucket.push("/assets/clearupbottle.webp");
+        continue;
+      }
       const urls = normalizeImageUrls(
         (row as { product?: { imageUrls?: unknown } }).product?.imageUrls,
       );
@@ -371,7 +385,7 @@ export class RoutineRepository {
       FROM regional_routine_totals
       WHERE "routineId" IN (:routineIds)`,
       {
-        replacements: { routineIds, region },
+        replacements: { routineIds, region, currency: currencyForRegion(region) },
         type: QueryTypes.SELECT,
       },
     );
@@ -417,6 +431,7 @@ export class RoutineRepository {
 
     const filterReplacements = {
       region,
+      currency: currencyForRegion(region),
       ...(hasMinPrice ? { minPrice } : {}),
       ...(hasMaxPrice ? { maxPrice } : {}),
     };
@@ -490,12 +505,26 @@ export class RoutineRepository {
     description?: string;
     userId: string;
     skinTypeTags?: SkinType[];
-  }): Promise<Routine> {
+  }, transaction?: Transaction): Promise<Routine> {
     const routine = await RoutineModel.create({
       ...routineData,
       skinTypeTags: sanitizeSkinTypeTags(routineData.skinTypeTags ?? []),
-    });
+    }, { transaction });
     return this.mapToRoutineType(routine);
+  }
+
+  async createWithProducts(
+    routineData: { name: string; description?: string; userId: string; skinTypeTags?: SkinType[] },
+    items: Omit<CreateRoutineProductInput, "routineId">[],
+  ): Promise<RoutineWithProducts> {
+    const routineProducts = new RoutineProductRepository();
+    const submissions = new CatalogSubmissionRepository();
+    return sequelize.transaction(async (transaction) => {
+      const routine = await this.create(routineData, transaction);
+      const products = await routineProducts.createManyForRoutine(routine.id, items, transaction);
+      await submissions.createForCustomItems(products, transaction);
+      return { ...routine, products };
+    });
   }
 
   // PUT update a single routine by ID
@@ -566,6 +595,10 @@ export class RoutineRepository {
               id: rp.id,
               routineId: rp.routineId,
               productId: rp.productId,
+              customBrand: rp.customBrand ?? null,
+              customName: rp.customName ?? null,
+              customPrice: rp.customPrice == null ? null : Number(rp.customPrice),
+              customCurrency: rp.customCurrency ?? null,
               category: rp.category,
               amNote: rp.amNote,
               pmNote: rp.pmNote,

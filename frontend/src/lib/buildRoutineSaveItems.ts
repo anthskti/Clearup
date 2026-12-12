@@ -1,21 +1,25 @@
+import { savedRoutineItemKey, savedRoutineItemDetails } from "@/lib/savedRoutineItem";
 import type {
   BuilderProductNoteEntry,
   RoutineNoteDisplay,
   RoutineProductInput,
+  BuilderItemId,
+  CustomBuilderProduct,
 } from "@/types/builder";
+import { MAX_BUILDER_PRODUCTS } from "@/types/builder";
 import type { ProductCategory } from "@/types/product";
 import type { RoutineProductWithDetails, TimeOfDay } from "@/types/routine";
 import { effectiveRoutineProductCategory } from "@/lib/routineProductCategory";
 
 type GridSlot = {
   id: ProductCategory;
-  products: Array<{ id: number }>;
+  products: Array<{ id: number; kind?: "catalog" } | CustomBuilderProduct>;
 };
 
 function categoryByProductFromGrid(
   routine: GridSlot[],
-): Map<number, ProductCategory> {
-  const map = new Map<number, ProductCategory>();
+): Map<BuilderItemId, ProductCategory> {
+  const map = new Map<BuilderItemId, ProductCategory>();
   for (const slot of routine) {
     for (const product of slot.products) {
       map.set(product.id, slot.id);
@@ -34,7 +38,7 @@ export function buildRoutineSaveItems(
   );
   const gridCategory = categoryByProductFromGrid(routine);
   const items: RoutineProductInput[] = [];
-  const seen = new Set<number>();
+  const seen = new Set<BuilderItemId>();
 
   for (const slot of routine) {
     for (const product of slot.products) {
@@ -43,8 +47,15 @@ export function buildRoutineSaveItems(
       const entry = notesByProduct.get(product.id);
       const amText = entry?.amNote.trim() || null;
       const pmText = entry?.pmNote.trim() || null;
+      const source = product.kind === "custom" ? {
+        productId: null,
+        customBrand: product.brand,
+        customName: product.name,
+        customPrice: product.price ?? null,
+        customCurrency: product.currency ?? null,
+      } : { productId: product.id };
       items.push({
-        productId: product.id,
+        ...source,
         category: gridCategory.get(product.id) ?? slot.id,
         amNote: amText,
         pmNote: pmText,
@@ -64,6 +75,9 @@ export function assertRoutineSaveItemsValid(
   if (!items.length) {
     throw new Error("Add at least one product before saving your routine.");
   }
+  if (items.length > MAX_BUILDER_PRODUCTS) {
+    throw new Error(`Keep your routine to ${MAX_BUILDER_PRODUCTS} products or fewer before saving.`);
+  }
 }
 
 function pushNoteFromRow(
@@ -73,14 +87,14 @@ function pushNoteFromRow(
   userNote: string,
   stepOrder: number,
 ): void {
-  if (!rp.product) return;
+  const details = savedRoutineItemDetails(rp);
   rows.push({
-    productId: rp.productId,
+    productId: savedRoutineItemKey(rp),
     timeOfDay,
     stepOrder,
     userNote,
-    productName: rp.product.name,
-    productBrand: rp.product.brand,
+    productName: details.name,
+    productBrand: details.brand,
     category: effectiveRoutineProductCategory(rp),
   });
 }

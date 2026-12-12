@@ -13,20 +13,14 @@ import {
   normalizeStoredSlots,
   slimRoutineForStorage,
 } from "@/lib/slimBuilderRoutineStorage";
+import type { BuilderItemId, BuilderProduct, CustomBuilderProduct } from "@/types/builder";
 
 const emptySubscribe = () => () => {};
 
 export interface RoutineSlot {
   id: ProductCategory;
   label: string;
-  products: Array<
-    Omit<Product, "price"> & {
-      price: number | null;
-      merchant?: string;
-      merchantLogo?: string;
-      merchantLink?: string;
-    }
-  >;
+  products: BuilderProduct[];
 }
 
 const CORE_ROUTINE_SLOTS: RoutineSlot[] = [
@@ -85,11 +79,11 @@ function mergeStoredRoutine(stored: RoutineSlot[]): RoutineSlot[] {
 }
 
 // Deduplicate products by ID for hydration
-function dedupeProductsById<T extends { id: number }>(products: T[]): T[] {
-  const seen = new Set<number>();
+function dedupeProductsById<T extends { id: number | string }>(products: T[]): T[] {
+  const seen = new Set<string>();
   return products.filter((p) => {
-    if (seen.has(p.id)) return false;
-    seen.add(p.id);
+    if (seen.has(String(p.id))) return false;
+    seen.add(String(p.id));
     return true;
   });
 }
@@ -127,7 +121,7 @@ export const useBuilderRoutine = () => {
   if (isClient && !isLoaded) {
     const restored = readStoredRoutine();
     setRoutine(restored);
-    setOfferRequestIds([...new Set(restored.flatMap((slot) => slot.products.map((product) => product.id)))]);
+    setOfferRequestIds([...new Set(restored.flatMap((slot) => slot.products.flatMap((product) => product.kind === "custom" ? [] : [product.id])))]);
     setIsLoaded(true);
   }
 
@@ -145,6 +139,7 @@ export const useBuilderRoutine = () => {
       setRoutine((previous) => previous.map((slot) => ({
         ...slot,
         products: slot.products.map((product) => {
+          if (product.kind === "custom") return product;
           // A failed response never replaces a previously loaded price.
           if (offers[product.id] === undefined) return previousPriceRegion === region
             ? product
@@ -214,19 +209,51 @@ export const useBuilderRoutine = () => {
     [region],
   );
 
+  const addCustomProduct = useCallback((
+    category: ProductCategory,
+    details: Pick<CustomBuilderProduct, "brand" | "name" | "price" | "currency">,
+  ) => {
+    const product: CustomBuilderProduct = {
+      ...details, id: `custom:${crypto.randomUUID()}`, kind: "custom", category,
+      imageUrls: ["/assets/clearupbottle.webp"],
+    };
+    setRoutine((prev) => ensureSlotExists(prev, category).map((slot) =>
+      slot.id === category ? { ...slot, products: [...slot.products, product] } : slot,
+    ));
+    return product;
+  }, []);
+
+  const updateCustomProduct = useCallback((
+    id: CustomBuilderProduct["id"],
+    category: ProductCategory,
+    details: Pick<CustomBuilderProduct, "brand" | "name" | "price" | "currency">,
+  ) => {
+    setRoutine((prev) => {
+      const existing = prev.flatMap((slot) => slot.products).find((p) => p.id === id);
+      if (!existing || existing.kind !== "custom") return prev;
+      const product: CustomBuilderProduct = { ...existing, ...details, category };
+      return dropEmptyOtherSlot(ensureSlotExists(prev, category).map((slot) => ({
+        ...slot,
+        products: slot.id === category && slot.products.some((p) => p.id === id)
+          ? slot.products.map((p) => p.id === id ? product : p)
+          : [...slot.products.filter((p) => p.id !== id), ...(slot.id === category ? [product] : [])],
+      })));
+    });
+  }, []);
+
   // If productId is provided, remove that single product from the slot;
   // otherwise clear all products from the slot.
   const removeProductFromSlot = useCallback(
-    (category: ProductCategory, productId?: number | string) => {
+    (category: ProductCategory, productId?: BuilderItemId) => {
       setRoutine((prev) =>
         dropEmptyOtherSlot(
           prev.map((slot) => {
             if (slot.id !== category) return slot;
-            if (!productId) return { ...slot, products: [] };
+            if (productId === undefined) return { ...slot, products: [] };
             return {
               ...slot,
               products: slot.products.filter(
-                (p) => String(p.id) !== String(productId),
+                (p) => p.id !== productId,
               ),
             };
           }),
@@ -242,7 +269,7 @@ export const useBuilderRoutine = () => {
     setRoutine(createEmptyRoutine());
   }, []);
 
-  const failedProductIds = [...new Set(routine.flatMap((slot) => slot.products.map((product) => product.id)))]
+  const failedProductIds = [...new Set(routine.flatMap((slot) => slot.products.flatMap((product) => product.kind === "custom" ? [] : [product.id])))]
     .filter((id) => offerFailures[id]);
   const merchantOfferError = failedProductIds.reduce<CatalogError | null>((latest, id) => {
     const error = offerFailures[id];
@@ -310,7 +337,9 @@ export const useBuilderRoutine = () => {
 
   const visibleRoutine = pricesRegion === region ? routine : routine.map((slot) => ({
     ...slot,
-    products: slot.products.map((product) => ({ ...product, price: null, merchant: "-", merchantLogo: "-", merchantLink: undefined })),
+    // Custom prices are user input, independent of merchant loading and region.
+    products: slot.products.map((product) => product.kind === "custom" ? product :
+      { ...product, price: null, merchant: "-", merchantLogo: "-", merchantLink: undefined }),
   }));
 
   return {
@@ -318,6 +347,8 @@ export const useBuilderRoutine = () => {
     isLoaded,
     persistence,
     addProductToSlot,
+    addCustomProduct,
+    updateCustomProduct,
     removeProductFromSlot,
     clearRoutine,
     merchantOfferError,

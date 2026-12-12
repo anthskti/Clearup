@@ -1,3 +1,6 @@
+import { savedRoutineItemDetails } from "@/lib/savedRoutineItem";
+import { summarizeRoutinePrices } from "@/lib/routinePricing";
+import { currencyForRegion } from "@/lib/region";
 import { getRequestRegion } from "@/lib/region.server";
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
@@ -95,17 +98,21 @@ export default async function ViewRoutine({ params }: RoutineProps) {
     const products =
       routineProducts
         ?.filter(
-          (p) => effectiveRoutineProductCategory(p) === slot.id && p.product,
+          (p) => effectiveRoutineProductCategory(p) === slot.id,
         )
-        .map((item) => item.product!) ?? [];
+        .map((item) => ({ ...item, ...savedRoutineItemDetails(item) })) ?? [];
     return {
       ...slot,
       products,
     };
   }).filter((step) => step.products.length > 0);
 
-  const getDisplayPrice = (productId: number): number | null => {
-    const best = pickLowestPriceOffer(offersByProductId[productId] ?? []);
+  const currency = currencyForRegion(region);
+  const getDisplayPrice = (rowId: number): number | null => {
+    const item = routineProducts.find((row) => row.id === rowId);
+    if (!item) return null;
+    if (item.productId === null) return item.customCurrency === currency ? item.customPrice : null;
+    const best = pickLowestPriceOffer(offersByProductId[item.productId] ?? []);
     return best?.price ?? null;
   };
 
@@ -116,9 +123,8 @@ export default async function ViewRoutine({ params }: RoutineProps) {
     return prices.length ? prices.reduce((sum, price) => sum + price, 0) : null;
   };
 
-  const totalPrice = sumDisplayPrices(
-    finalRoutine.flatMap((step) => step.products),
-  );
+  const summary = summarizeRoutinePrices([routineData], offersByProductId, region)[routineData.id];
+  const totalPrice = summary.priced > 0 ? summary.total : null;
   const totalItems = finalRoutine.reduce(
     (acc, step) => acc + step.products.length,
     0,
@@ -177,10 +183,10 @@ export default async function ViewRoutine({ params }: RoutineProps) {
             <div className="flex flex-col items-start gap-4 sm:flex-row sm:flex-wrap sm:justify-between">
               <div>
                 <h2 className="text-sm font-medium text-zinc-500">
-                  Total price
+                  Estimated total
                 </h2>
                 <p className="mt-2 text-2xl font-semibold tracking-tight text-zinc-900">
-                  {totalPrice === null ? "-" : `$${totalPrice.toFixed(2)}`}
+                  {totalPrice === null ? "-" : `${currency} $${totalPrice.toFixed(2)}`}
                 </p>
                 <p className="mt-1 text-xs text-zinc-500">
                   {totalItems} products
@@ -208,6 +214,9 @@ export default async function ViewRoutine({ params }: RoutineProps) {
             </div>
           </aside>
         </header>
+        {routineProducts.some((item) => item.customPrice !== null && item.productId === null) && (
+          <p className="mb-4 text-xs text-zinc-500">Includes user-entered prices when they match {currency}. Other currencies are excluded from totals.</p>
+        )}
 
         <section aria-labelledby="routine-products-title">
           <div className="mb-4 flex items-baseline justify-between gap-3">
@@ -263,8 +272,39 @@ export default async function ViewRoutine({ params }: RoutineProps) {
 
                   {step.products.length > 0
                     ? step.products.map((prod) => {
+                        if (prod.productId === null) {
+                          return (
+                            <div key={prod.id} className="col-span-1 md:contents">
+                              <div className="flex items-center gap-4 md:col-span-6 md:col-start-3">
+                                <div className="size-12 shrink-0 overflow-hidden rounded-md border border-zinc-200 bg-white md:size-16">
+                                  <ProductImage
+                                    src={prod.imageUrls[0]}
+                                    alt={prod.name}
+                                    width={64}
+                                    height={64}
+                                    sizes="(min-width: 768px) 64px, 48px"
+                                    className="h-full w-full object-contain p-2 md:p-2.5"
+                                  />
+                                </div>
+                                <div className="min-w-0 text-sm">
+                                  <span className="font-medium text-zinc-600">{prod.brand}</span>{" · "}
+                                  <span className="font-semibold text-zinc-900">{prod.name}</span>
+                                  <p className="mt-1 text-xs text-zinc-500">Custom product</p>
+                                  <p className="mt-2 md:hidden">{prod.customPrice === null ? "-" : `${prod.customCurrency !== currency ? `${prod.customCurrency} ` : ""}$${prod.customPrice.toFixed(2)}`}</p>
+                                  {prod.customPrice !== null && <p className="mt-1 text-xs text-zinc-500 md:hidden">{prod.customCurrency === currency ? "User-entered price" : `Excluded from ${currency} total`}</p>}
+                                </div>
+                              </div>
+                              <div className="hidden md:block md:col-span-1" />
+                              <div className="hidden md:block md:col-span-2 text-right">
+                                <span className="font-bold">{prod.customPrice === null ? "-" : `${prod.customCurrency !== currency ? `${prod.customCurrency} ` : ""}$${prod.customPrice.toFixed(2)}`}</span>
+                                {prod.customPrice !== null && <p className="text-xs text-zinc-500">{prod.customCurrency === currency ? "User-entered price" : `Excluded from ${currency} total`}</p>}
+                              </div>
+                              <div className="hidden md:block md:col-span-1" />
+                            </div>
+                          );
+                        }
                         const best = pickLowestPriceOffer(
-                          offersByProductId[prod.id] ?? [],
+                          offersByProductId[prod.productId] ?? [],
                         );
                         const displayPrice = getDisplayPrice(prod.id);
                         const merchantName = best?.merchant?.name ?? "Direct";
@@ -291,7 +331,7 @@ export default async function ViewRoutine({ params }: RoutineProps) {
 
                               <div className="grow min-w-0">
                                 <Link
-                                  href={`/product/id/${prod.id}`}
+                                  href={`/product/id/${prod.productId}`}
                                   aria-label={`${prod.brand} ${prod.name}`}
                                   className="block text-sm leading-5 transition-colors hover:text-blue-800 hover:underline"
                                 >
