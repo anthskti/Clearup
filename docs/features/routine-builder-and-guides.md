@@ -52,6 +52,8 @@ The builder shares the catalog's browser offer cache (60 seconds, at most 200 pr
 
 **Route:** `/routine/[id]`
 
+The title, author, and description sit together beside a compact pricing/actions column on desktop. Descriptions have a visible heading, darker body text, and paragraph spacing; mobile shows the description before pricing and a Copy link button. Empty descriptions are hidden from viewers, with an Add description action for owners. The product grid continues to match the builder, and AM/PM order remains in the notes section.
+
 Server/client code loads:
 
 - `GET /api/routines/id/:id` — routine metadata

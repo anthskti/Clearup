@@ -47,7 +47,7 @@ export default function RoutineDetailsEditor({ routineId, canEdit, initialDescri
           className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md px-2 text-sm font-medium text-[#0e4a84] hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0e4a84]"
         >
           <Pencil size={14} aria-hidden="true" />
-          {hasDescription ? "Edit" : "Add"}
+          {hasDescription ? "Edit" : "Add description"}
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>

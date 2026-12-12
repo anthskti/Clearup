@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Copy, Check, ExternalLink } from "lucide-react";
 
 
-export default function RoutineShareLink({ routineId }: { routineId: string }) {
+export default function RoutineShareLink({ routineId, compact = false }: { routineId: string; compact?: boolean }) {
   const [status, setStatus] = useState("");
 
   async function copyLink() {
@@ -17,6 +17,23 @@ export default function RoutineShareLink({ routineId }: { routineId: string }) {
     } catch {
       setStatus("Couldn't copy the link. Copy it from your browser's address bar.");
     }
+  }
+
+  if (compact) {
+    return (
+      <div className="min-w-0">
+        <button
+          type="button"
+          onClick={copyLink}
+          aria-label={status === "Link copied" ? "Link copied" : "Copy routine link"}
+          className="inline-flex min-h-11 items-center gap-2 rounded-md border border-zinc-200 bg-white px-3 text-sm font-medium text-zinc-700 shadow-sm hover:bg-zinc-50 active:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0e4a84]"
+        >
+          {status === "Link copied" ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
+          {status === "Link copied" ? "Copied" : "Copy link"}
+        </button>
+        <p role="status" className="mt-1 text-xs leading-relaxed text-zinc-600">{status}</p>
+      </div>
+    );
   }
 
   return (
