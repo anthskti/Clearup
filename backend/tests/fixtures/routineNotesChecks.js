@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mock } from "bun:test";
 
 const transaction = {};
-const database = { transaction: mock(async (callback) => callback(transaction)) };
+const database = { query: mock(async () => []), transaction: mock(async (callback) => callback(transaction)) };
 const routineModel = {
   create: mock(async (data) => ({ id: 1, ...data })),
   findByPk: mock(),
@@ -13,7 +13,7 @@ const itemModel = {
   findAll: mock(async () => []),
   update: mock(async () => [1, [{ id: 10, routineId: 1, productId: 7 }]]),
 };
-const submissionModel = { bulkCreate: mock(async () => []) };
+const submissionModel = { findAll: mock(async () => []), bulkCreate: mock(async () => []) };
 const categories = mock(async () => new Map([[7, "serum"]]));
 
 mock.module("../../src/db", () => ({ default: database }));

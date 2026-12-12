@@ -8,7 +8,7 @@ Routine uses a relational PostgreSQL schema and constructed by two primary model
 
 - Routines (`Routine.ts`): Holds standard information about a persons routine.
 - Routine's Product (`RoutineProduct.ts`): One row per catalog product or custom item, with `category`, optional `amNote` / `pmNote`, and optional `amStepOrder` / `pmStepOrder`. Catalog rows have a `productId`; custom rows have a null `productId` and their own brand/name and optional user-entered price/currency.
-- Catalog submission (`CatalogSubmission.ts`): Independent review snapshot created for each custom item on successful bulk routine creation. Notes updates do not create submissions. The snapshot is retained if its source routine item is removed.
+- Catalog submission (`CatalogSubmission.ts`): Independent review snapshot created for each custom item on successful bulk routine creation. Notes updates do not create submissions. The snapshot is retained if its source routine item is removed. Each submission has its own integer primary key and a unique UUIDv7 `trackingId`, generated once and carried in CSV exports for external research.
 
 ## Repositories
 

@@ -1,11 +1,13 @@
 import { DataTypes, Model, Optional } from "sequelize";
 import sequelize from "../db";
+import { createSubmissionTrackingId } from "../lib/submissionTrackingId";
 import type { ProductCategory } from "../config/productCategories";
 
-export type CatalogSubmissionStatus = "pending" | "exported" | "dismissed";
+import type { CatalogSubmissionStatus } from "../lib/catalogSubmissions";
 
 interface CatalogSubmissionAttributes {
   id: number;
+  trackingId: string;
   sourceRoutineProductId: number | null;
   brand: string;
   name: string;
@@ -18,6 +20,7 @@ interface CatalogSubmissionAttributes {
 type CatalogSubmissionCreationAttributes = Optional<
   CatalogSubmissionAttributes,
   | "id"
+  | "trackingId"
   | "sourceRoutineProductId"
   | "status"
   | "createdAt"
@@ -29,6 +32,7 @@ class CatalogSubmission extends Model<
   CatalogSubmissionCreationAttributes
 > implements CatalogSubmissionAttributes {
   declare id: number;
+  declare trackingId: string;
   declare sourceRoutineProductId: number | null;
   declare brand: string;
   declare name: string;
@@ -41,6 +45,7 @@ class CatalogSubmission extends Model<
 CatalogSubmission.init(
   {
     id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
+    trackingId: { type: DataTypes.UUID, allowNull: false, defaultValue: createSubmissionTrackingId },
     sourceRoutineProductId: { type: DataTypes.INTEGER, allowNull: true },
     brand: { type: DataTypes.STRING, allowNull: false },
     name: { type: DataTypes.STRING, allowNull: false },
@@ -57,7 +62,7 @@ CatalogSubmission.init(
     sequelize,
     tableName: "catalog_submissions",
     timestamps: true,
-    indexes: [{ unique: true, fields: ["sourceRoutineProductId"], name: "catalog_submissions_source_routine_product_unique" }],
+    indexes: [{ unique: true, fields: ["trackingId"], name: "catalog_submissions_tracking_id_unique" }, { unique: true, fields: ["sourceRoutineProductId"], name: "catalog_submissions_source_routine_product_unique" }],
   },
 );
 

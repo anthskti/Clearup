@@ -62,7 +62,9 @@ export const down: MigrationFn<Ctx> = async ({ context }) => {
 
 ## Notes to self
 
-Migration 019 adds custom routine product snapshots and catalog submissions. Its rollback refuses to proceed while either custom routine items or submission snapshots exist, preserving those rows.
+Migration 019 adds custom routine product snapshots and catalog submissions, including unique UUIDv7 tracking IDs. Existing submissions are backfilled only when the tracking ID is missing; integer IDs, timestamps, and statuses are retained. Its rollback refuses to proceed while either custom routine items or submission snapshots exist, preserving those rows.
+
+Migration 020 adds explicit research queue statuses and maps legacy `exported` entries to `researching` without changing tracking IDs or timestamps. Its rollback maps `researching` back to `exported`, and refuses while `completed` or `needs_research` decisions exist.
 
 `The up function`: You write the exact SQL command (or query interface method) to safely add that new column to products without touching existing rows.
 

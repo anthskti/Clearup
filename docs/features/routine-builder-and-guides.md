@@ -38,7 +38,7 @@ Signed-in users can select **“Don’t see your product?”** to add a custom p
 
 Custom prices are labelled user-entered. Only amounts matching the shopping currency contribute to the builder's estimate; other currencies remain visible separately, are excluded without conversion, and leave the total partial. Unpriced items show “-”. Custom items never enter merchant-offer requests.
 
-The bulk-create API saves review submissions atomically with the routine; adding or editing an unsaved draft never submits anything. Saved pages render custom items and allow authorized AM/PM note editing by routine-item ID. The admin review UI is pending. See the [backend routine module](../../backend/docs/modules/routine.md#custom-items-in-bulk-creation) for the payload and current endpoint restrictions.
+The bulk-create API saves review submissions atomically with the routine; adding or editing an unsaved draft never submits anything. Saved pages render custom items and allow authorized AM/PM note editing by routine-item ID. Admins can review, dismiss/restore, and export suggestions from `/admin/catalog-submissions`, without linking or changing routine items. See the [backend routine module](../../backend/docs/modules/routine.md#custom-items-in-bulk-creation) for the payload and current endpoint restrictions.
 
 ### Builder hook API (`useBuilderRoutine`)
 

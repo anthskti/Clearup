@@ -1,5 +1,6 @@
 import type { MigrationFn } from "umzug";
 import { DataTypes } from "sequelize";
+import { createSubmissionTrackingId } from "../lib/submissionTrackingId";
 import { PRODUCT_CATEGORY_VALUES } from "../config/productCategories";
 
 type Ctx = { sequelize: any; queryInterface: any };
@@ -42,6 +43,16 @@ export const up: MigrationFn<Ctx> = async ({ context }) => {
           "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
       `, { transaction });
+    // Add nullable first so existing submissions survive; assign only missing IDs.
+    await sequelize.query('ALTER TABLE "catalog_submissions" ADD COLUMN IF NOT EXISTS "trackingId" UUID', { transaction });
+    const [untracked] = await sequelize.query('SELECT "id" FROM "catalog_submissions" WHERE "trackingId" IS NULL ORDER BY "id"', { transaction });
+    for (const row of untracked as { id: number }[]) {
+      await sequelize.query('UPDATE "catalog_submissions" SET "trackingId" = :trackingId WHERE "id" = :id AND "trackingId" IS NULL', {
+        replacements: { id: row.id, trackingId: createSubmissionTrackingId() }, transaction,
+      });
+    }
+    await sequelize.query('ALTER TABLE "catalog_submissions" ALTER COLUMN "trackingId" SET NOT NULL', { transaction });
+    await sequelize.query('CREATE UNIQUE INDEX IF NOT EXISTS "catalog_submissions_tracking_id_unique" ON "catalog_submissions" ("trackingId")', { transaction });
     await sequelize.query(`CREATE UNIQUE INDEX IF NOT EXISTS "catalog_submissions_source_routine_product_unique" ON "catalog_submissions" ("sourceRoutineProductId")`, { transaction });
     await sequelize.query(`
       DO $$ BEGIN
