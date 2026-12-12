@@ -6,7 +6,7 @@
 
 ## 1. Entity-Relationship (ER) Diagram
 
-Custom routine items and catalog review submissions are supported by the bulk-create API. Builder controls, custom-item display, and the admin queue UI are not available yet.
+Custom routine items can be added and edited in the builder, then saved with catalog review submissions through the bulk-create API. Saved routines display custom items, include matching-currency custom prices, and support notes by routine-item ID. The admin queue UI is pending.
 
 > Models live in `backend/src/models/`. Associations are wired in `backend/src/associations.ts`.
 > Better Auth owns `user`, `account`, `session`, and `verification` (managed via its own `pg` Pool).

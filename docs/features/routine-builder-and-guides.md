@@ -11,7 +11,7 @@ User 1──* Routine *──* Product
 ```
 
 - **`Routine`** — `name`, `description` (often JSON notes), `userId`, `skinTypeTags[]`.
-- **`RoutineProduct`** — links a catalog product or stores a custom item's brand/name, category, and optional user-entered price/currency. Catalog prices are resolved live via merchant offers. Custom price display and inclusion in totals follow with the custom-item UI.
+- **`RoutineProduct`** — links a catalog product or stores a custom item's brand/name, category, and optional user-entered price/currency. Catalog prices are resolved live via merchant offers. Builder and saved-routine estimates include matching-currency custom prices; custom items remain visible in public details and previews.
 - **`featured_routines`** — admin-curated subset surfaced on the home page (`FeaturedRoutine` model).
 
 Deleting a user cascades to their routines.
@@ -34,7 +34,11 @@ Skin type tags on save use `RoutineSkinTypeTagPicker` and are stored on the rout
 
 After save, users get a shareable URL: `/routine/[id]`.
 
-The bulk-create API also accepts custom items and saves review submissions atomically with the routine. Custom builder controls, saved-page rendering, and the admin review UI are pending. See the [backend routine module](../../backend/docs/modules/routine.md#custom-items-in-bulk-creation) for the payload and current endpoint restrictions.
+Signed-in users can select **“Don’t see your product?”** to add a custom product with brand, name, category, and optional whole-product price/currency. Custom items use the Clearup bottle placeholder and support editing, removal, and optional AM/PM notes. UUID draft IDs keep same-name items independent, while existing numeric catalog drafts/notes remain compatible. Drafts survive refresh, and failed saves retain all items and notes. Routines are limited to 20 items.
+
+Custom prices are labelled user-entered. Only amounts matching the shopping currency contribute to the builder's estimate; other currencies remain visible separately, are excluded without conversion, and leave the total partial. Unpriced items show “-”. Custom items never enter merchant-offer requests.
+
+The bulk-create API saves review submissions atomically with the routine; adding or editing an unsaved draft never submits anything. Saved pages render custom items and allow authorized AM/PM note editing by routine-item ID. The admin review UI is pending. See the [backend routine module](../../backend/docs/modules/routine.md#custom-items-in-bulk-creation) for the payload and current endpoint restrictions.
 
 ### Builder hook API (`useBuilderRoutine`)
 
@@ -54,7 +58,7 @@ Server/client code loads:
 - `GET /api/routines/id/:id/products` — products in the routine
 - Batched merchant offers via `getMerchantOffersByProductIds` (6h revalidate on server fetches)
 
-Displayed prices favor the **lowest eligible merchant offer** for the selected region per product (`pickLowestPriceOffer`), consistent with the builder. Unknown historical offers are excluded. Guide totals use those regional offers; price-range filters include routines only when every linked product has a price in that region, so partial totals are not compared as complete totals.
+Displayed prices favor the **lowest eligible merchant offer** for the selected region per product (`pickLowestPriceOffer`), consistent with the builder. Unknown historical offers are excluded. Guide totals combine those regional offers with matching-currency user-entered custom prices; price-range filters include routines only when every linked product has a price in that region, so partial totals are not compared as complete totals.
 
 ## Community guides
 

@@ -65,7 +65,8 @@ export type FeaturedRoutine = {
 
 // One product's AM/PM note fields for PATCH /routines/id/:id/notes. 
 export type RoutineNoteUpdate = {
-  productId: number;
+  productId?: number;
+  routineProductId?: number;
   amNote?: string | null;
   pmNote?: string | null;
   amStepOrder?: number | null;

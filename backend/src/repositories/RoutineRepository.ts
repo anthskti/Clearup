@@ -1,4 +1,4 @@
-import { DEFAULT_REGION, type Region } from "../lib/region";
+import { currencyForRegion, DEFAULT_REGION, type Region } from "../lib/region";
 // Translates storage format to application format
 
 import RoutineModel from "../models/Routine";
@@ -44,14 +44,20 @@ const REGIONAL_ROUTINE_TOTALS_CTE = `
       AND price IS NOT NULL
     GROUP BY "productId"
   ),
+  regional_item_prices AS (
+    SELECT rp.*, CASE WHEN rp."productId" IS NULL
+      THEN CASE WHEN rp."customCurrency" = :currency THEN rp."customPrice" END
+      ELSE prices.price END AS "displayPrice"
+    FROM routine_products rp
+    LEFT JOIN regional_product_prices prices ON prices."productId" = rp."productId"
+  ),
   regional_routine_totals AS (
     SELECT
       rp."routineId",
-      COALESCE(SUM(prices.price), 0)::float AS total,
-      COUNT(prices.price)::int AS "pricedProducts",
+      COALESCE(SUM(rp."displayPrice"), 0)::float AS total,
+      COUNT(rp."displayPrice")::int AS "pricedProducts",
       COUNT(*)::int AS "totalProducts"
-    FROM routine_products rp
-    LEFT JOIN regional_product_prices prices ON prices."productId" = rp."productId"
+    FROM regional_item_prices rp
     GROUP BY rp."routineId"
   )
 `;
@@ -345,6 +351,10 @@ export class RoutineRepository {
       if (!bucket || bucket.length >= limitPerRoutine) {
         continue;
       }
+      if (row.productId === null) {
+        bucket.push("/assets/clearupbottle.webp");
+        continue;
+      }
       const urls = normalizeImageUrls(
         (row as { product?: { imageUrls?: unknown } }).product?.imageUrls,
       );
@@ -375,7 +385,7 @@ export class RoutineRepository {
       FROM regional_routine_totals
       WHERE "routineId" IN (:routineIds)`,
       {
-        replacements: { routineIds, region },
+        replacements: { routineIds, region, currency: currencyForRegion(region) },
         type: QueryTypes.SELECT,
       },
     );
@@ -421,6 +431,7 @@ export class RoutineRepository {
 
     const filterReplacements = {
       region,
+      currency: currencyForRegion(region),
       ...(hasMinPrice ? { minPrice } : {}),
       ...(hasMaxPrice ? { maxPrice } : {}),
     };

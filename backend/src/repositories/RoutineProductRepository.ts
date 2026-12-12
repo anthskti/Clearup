@@ -3,6 +3,7 @@ import { Op, type Transaction } from "sequelize";
 import RoutineProductModel from "../models/RoutineProduct";
 import type { RoutineNoteUpdateInput } from "../lib/routineProductNotes";
 import { toNoteOnlyPatch } from "../lib/routineProductNotes";
+import { RoutineProductValidationError } from "../lib/routineProductParse";
 import type { ProductCategory } from "../types/product";
 import {
   CreateRoutineProductInput,
@@ -66,14 +67,19 @@ export class RoutineProductRepository {
       for (const entry of updates) {
         const patch = toNoteOnlyPatch(entry);
         const [rows, updatedRows] = await RoutineProductModel.update(patch, {
-          where: { routineId, productId: entry.productId },
+          where: { routineId, ...(entry.routineProductId !== undefined
+            ? { id: entry.routineProductId } : { productId: entry.productId }) },
           returning: true,
           transaction,
         });
         const row = Array.isArray(updatedRows) ? updatedRows[0] : updatedRows;
-        if (rows > 0 && row) {
-          updated.push(this.mapToRoutineProductType(row));
+        // Reject inside the managed transaction so earlier updates roll back too.
+        if (rows !== 1 || !row) {
+          throw new RoutineProductValidationError(
+            "One or more routine products could not be updated",
+          );
         }
+        updated.push(this.mapToRoutineProductType(row));
       }
       return updated;
     });

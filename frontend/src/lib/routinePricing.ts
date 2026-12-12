@@ -1,6 +1,6 @@
 import type { RoutineWithProducts } from "@/types/routine";
 import type { ProductMerchantWithDetails } from "@/types/merchant";
-import type { Region } from "@/lib/region";
+import { currencyForRegion, DEFAULT_REGION, type Region } from "@/lib/region";
 import { getCatalogMerchantOffersByProductIds } from "@/lib/catalogMerchantOffers";
 import { pickLowestPriceOffer } from "@/lib/products";
 
@@ -13,6 +13,7 @@ export interface RoutinePriceSummary {
 export function summarizeRoutinePrices(
   routines: RoutineWithProducts[],
   offers: Record<number, ProductMerchantWithDetails[]>,
+  region: Region = DEFAULT_REGION,
 ): Record<number, RoutinePriceSummary> {
   const summaries: Record<number, RoutinePriceSummary> = {};
   for (const routine of routines) {
@@ -21,7 +22,9 @@ export function summarizeRoutinePrices(
     let priced = 0;
     for (const item of products) {
       const productId = item.product?.id;
-      const price = productId ? pickLowestPriceOffer(offers[productId] ?? [])?.price : undefined;
+      const price = item.productId === null
+        ? item.customCurrency === currencyForRegion(region) ? item.customPrice : null
+        : productId ? pickLowestPriceOffer(offers[productId] ?? [])?.price : undefined;
       if (price == null) continue;
       total += price;
       priced += 1;
@@ -48,7 +51,7 @@ export async function loadRoutinePrices(
   try {
     const { offers } = await getCatalogMerchantOffersByProductIds([...productIds], { signal }, region);
     if (signal.aborted) return null;
-    return summarizeRoutinePrices(routines, offers);
+    return summarizeRoutinePrices(routines, offers, region);
   } catch (error) {
     if (signal.aborted) return null;
     throw error;

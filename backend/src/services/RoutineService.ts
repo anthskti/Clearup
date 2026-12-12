@@ -361,14 +361,15 @@ export class RoutineService {
     const existing = await this.routineProductRepository.findByRoutineId(
       routineId,
     );
-    const productIds = new Set(existing.map((row) => row.productId));
-
+    const targetedRows = new Set<number>();
     for (const update of updates) {
-      if (!productIds.has(update.productId)) {
-        throw new RoutineProductValidationError(
-          `Product ${update.productId} is not in this routine`,
-        );
-      }
+      const row = existing.find((item) => update.routineProductId !== undefined
+        ? item.id === update.routineProductId
+        : item.productId === update.productId);
+      if (!row) throw new RoutineProductValidationError("Product is not in this routine");
+      // Reject aliases targeting the same row so update order cannot silently win.
+      if (targetedRows.has(row.id)) throw new RoutineProductValidationError("Duplicate routine item target");
+      targetedRows.add(row.id);
     }
 
     const results = await this.routineProductRepository.updateNotesBatch(
