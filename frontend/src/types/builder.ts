@@ -48,6 +48,8 @@ export type RoutineNoteDisplay = {
   category: ProductCategory;
 };
 
+export type BuilderNoteRow = Omit<RoutineNoteDisplay, "stepOrder"> & { stepOrder: number | null };
+
 // API payload for one product in a routine (bulk save / upsert). 
 export type RoutineProductSourceInput =
   | {

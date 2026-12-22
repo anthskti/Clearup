@@ -35,6 +35,12 @@ test("bulk copy preserves unassigned notes beside existing AM and PM steps", () 
   expect(items[1]).toMatchObject({ amNote: "Unassigned", amStepOrder: null, pmStepOrder: 1 });
 });
 
+test("bulk save preserves a 200-character note and counts trailing spaces toward the limit", () => {
+  const amNote = "x".repeat(199) + " ";
+  expect(parseRoutineProductItems([{ ...custom, amNote }])[0].amNote).toBe(amNote);
+  expect(() => parseRoutineProductItems([{ ...custom, amNote: amNote + " " }])).toThrow("at most 200");
+});
+
 test.each([
   ["blank brand", { ...custom, customBrand: " " }],
   ["long name", { ...custom, customName: "a".repeat(256) }],

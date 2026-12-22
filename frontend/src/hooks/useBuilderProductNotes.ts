@@ -8,7 +8,7 @@ import {
 import type {
   BuilderItemId,
   BuilderProductNoteEntry,
-  RoutineNoteDisplay,
+  BuilderNoteRow,
 } from "@/types/builder";
 import type { ProductCategory } from "@/types/product";
 import type { TimeOfDay } from "@/types/routine";
@@ -72,12 +72,12 @@ function dropEmptyEntries(entries: BuilderProductNoteEntry[]): BuilderProductNot
 function toDisplayRow(
   entry: BuilderProductNoteEntry,
   timeOfDay: TimeOfDay,
-): RoutineNoteDisplay {
+): BuilderNoteRow {
   const isAm = timeOfDay === "AM";
   return {
     productId: entry.productId,
     timeOfDay,
-    stepOrder: (isAm ? entry.amStepOrder : entry.pmStepOrder) ?? 1,
+    stepOrder: isAm ? entry.amStepOrder : entry.pmStepOrder,
     userNote: isAm ? entry.amNote : entry.pmNote,
     productName: entry.productName,
     productBrand: entry.productBrand,
@@ -219,8 +219,8 @@ export function useBuilderProductNotes() {
   const morningNotes = useMemo(
     () =>
       entries
-        .filter((e) => e.amStepOrder !== null)
-        .sort((a, b) => (a.amStepOrder ?? 0) - (b.amStepOrder ?? 0))
+        .filter((e) => e.amStepOrder !== null || e.amNote !== "")
+        .sort((a, b) => (a.amStepOrder ?? Infinity) - (b.amStepOrder ?? Infinity))
         .map((e) => toDisplayRow(e, "AM")),
     [entries],
   );
@@ -228,8 +228,8 @@ export function useBuilderProductNotes() {
   const eveningNotes = useMemo(
     () =>
       entries
-        .filter((e) => e.pmStepOrder !== null)
-        .sort((a, b) => (a.pmStepOrder ?? 0) - (b.pmStepOrder ?? 0))
+        .filter((e) => e.pmStepOrder !== null || e.pmNote !== "")
+        .sort((a, b) => (a.pmStepOrder ?? Infinity) - (b.pmStepOrder ?? Infinity))
         .map((e) => toDisplayRow(e, "PM")),
     [entries],
   );

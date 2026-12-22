@@ -4,6 +4,8 @@
 import { memo, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { Check, X } from "lucide-react";
+import RoutineNoteCounter from "./RoutineNoteCounter";
+import { MAX_ROUTINE_NOTE_LENGTH } from "@/lib/routineNoteLength";
 import { Button } from "@/components/ui/button";
 import type { ProductCategory } from "@/types/product";
 import type { TimeOfDay } from "@/types/routine";
@@ -82,11 +84,12 @@ function AddProductNoteModalBody({
   );
 
   const selected = available.find((p) => p.productId === selectedId);
+  const overLimit = userNote.length > MAX_ROUTINE_NOTE_LENGTH;
   const label = timeOfDay === "AM" ? "morning" : "night";
 
   const handleConfirm = (event: React.FormEvent) => {
     event.preventDefault();
-    if (!selected) return;
+    if (!selected || overLimit) return;
     onConfirm(selected.productId, selected.category, userNote);
     onClose();
   };
@@ -182,15 +185,18 @@ function AddProductNoteModalBody({
         <label htmlFor={`${id}-note`} className="mb-2 block text-sm font-semibold">Usage note <span className="font-normal text-zinc-600">(optional)</span></label>
         <textarea
           id={`${id}-note`}
+          aria-describedby={`${id}-note-count`}
+          aria-invalid={overLimit}
           value={userNote}
           onChange={(e) => setUserNote(e.target.value)}
           placeholder="e.g. Apply two drops after toner."
           rows={3}
           disabled={!selected}
-          className="mb-5 w-full resize-y rounded-md border border-zinc-300 p-2 text-base text-zinc-700 focus:outline-none focus:ring-2 focus:ring-[#0E4B84] disabled:bg-zinc-50 disabled:opacity-50 md:text-sm"
+          className="w-full resize-y rounded-md border border-zinc-300 p-2 text-base text-zinc-700 focus:outline-none focus:ring-2 focus:ring-[#0E4B84] disabled:bg-zinc-50 disabled:opacity-50 md:text-sm"
         />
 
-        <div className="flex justify-end gap-2">
+        <RoutineNoteCounter id={`${id}-note-count`} length={userNote.length} />
+        <div className="mt-5 flex justify-end gap-2">
           <Button type="button" variant="outline" className="min-h-11" onClick={onClose}>
             Cancel
           </Button>
@@ -198,7 +204,7 @@ function AddProductNoteModalBody({
             variant="secondary"
             type="submit"
             className="min-h-11"
-            disabled={!selected}
+            disabled={!selected || overLimit}
           >
             Add note
           </Button>
