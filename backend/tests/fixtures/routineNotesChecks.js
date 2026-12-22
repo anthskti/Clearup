@@ -107,7 +107,7 @@ const invalidEntries = {
   "invalid product ID": { productId: 0, amNote: "x" },
   "no editable fields": { productId: 7 },
   "non-string note": { productId: 7, amNote: 123 },
-  "oversized note": { productId: 7, amNote: "x".repeat(4097) },
+  "oversized note": { productId: 7, amNote: "x".repeat(200) + " " },
   "negative order": { productId: 7, pmStepOrder: -1 },
   "fractional order": { productId: 7, amStepOrder: 1.5 },
   "foreign-routine product": { productId: 9, amNote: "foreign" },

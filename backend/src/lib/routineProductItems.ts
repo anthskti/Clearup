@@ -86,8 +86,6 @@ function parseProductSource(
 function parseItem(
   entry: unknown,
   index: number,
-  amStepCounter: { value: number },
-  pmStepCounter: { value: number },
 ): Omit<CreateRoutineProductInput, "routineId"> {
   if (!entry || typeof entry !== "object") {
     throw new RoutineProductValidationError(`items[${index}] must be an object`);
@@ -104,21 +102,14 @@ function parseItem(
     else amNote = legacyNote;
   }
 
-  let amStepOrder = parseOptionalPositiveInt(
+  const amStepOrder = parseOptionalPositiveInt(
     o.amStepOrder,
     `items[${index}].amStepOrder`,
   );
-  let pmStepOrder = parseOptionalPositiveInt(
+  const pmStepOrder = parseOptionalPositiveInt(
     o.pmStepOrder,
     `items[${index}].pmStepOrder`,
   );
-
-  if (amNote && amStepOrder === null) {
-    amStepOrder = ++amStepCounter.value;
-  }
-  if (pmNote && pmStepOrder === null) {
-    pmStepOrder = ++pmStepCounter.value;
-  }
 
   return {
     ...source,
@@ -145,11 +136,7 @@ export function parseRoutineProductItems(
     );
   }
 
-  const amStepCounter = { value: 0 };
-  const pmStepCounter = { value: 0 };
-  const parsed = raw.map((entry, index) =>
-    parseItem(entry, index, amStepCounter, pmStepCounter),
-  );
+  const parsed = raw.map(parseItem);
 
   const result: Omit<CreateRoutineProductInput, "routineId">[] = [];
   const indexByProduct = new Map<number, number>();

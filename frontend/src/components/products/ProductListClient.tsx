@@ -109,7 +109,6 @@ export default function ProductListClient({
     searchQuery,
     commitSearch,
     clearFilters,
-    isFiltered,
     totalCount,
     isNavigating,
     page,
@@ -403,11 +402,6 @@ export default function ProductListClient({
   const emptyState = (
     <div className="p-12 text-center text-sm text-zinc-500">
       <p className="font-medium text-zinc-700">{error ? "Products couldn’t be loaded" : "No products found"}</p>
-      {/* <p className="mt-1">
-        {error ? "Results will return when the service is available." : isFiltered
-          ? "Try adjusting your filters or search."
-          : "No products here yet."}
-      </p> */}
       {activeFilterCount > 0 && (
         <button
           type="button"

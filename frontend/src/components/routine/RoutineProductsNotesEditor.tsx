@@ -8,6 +8,7 @@ import { Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { hydrateRoutineProductNotesFromApi } from "@/lib/buildRoutineSaveItems";
 import { effectiveRoutineProductCategory } from "@/lib/routineProductCategory";
+import { hasOverLimitRoutineNote, ROUTINE_NOTE_LIMIT_ERROR } from "@/lib/routineNoteLength";
 import { saveRoutineNotes } from "@/lib/routines";
 import type { BuilderItemId, RoutineNoteDisplay } from "@/types/builder";
 import type { ProductCategory } from "@/types/product";
@@ -74,13 +75,13 @@ function buildNoteUpdates(
     const amRow = notesByKey.get(noteStateKey(productId, "AM"));
     const pmRow = notesByKey.get(noteStateKey(productId, "PM"));
 
-    const nextAm = amRow ? amRow.userNote.trim() || null : null;
-    const nextPm = pmRow ? pmRow.userNote.trim() || null : null;
+    const nextAm = amRow ? amRow.userNote || null : junction.amStepOrder === null ? junction.amNote : null;
+    const nextPm = pmRow ? pmRow.userNote || null : junction.pmStepOrder === null ? junction.pmNote : null;
     const nextAmStep = amRow?.stepOrder ?? null;
     const nextPmStep = pmRow?.stepOrder ?? null;
 
-    const prevAm = junction.amNote?.trim() || null;
-    const prevPm = junction.pmNote?.trim() || null;
+    const prevAm = junction.amNote || null;
+    const prevPm = junction.pmNote || null;
     const prevAmStep = junction.amStepOrder;
     const prevPmStep = junction.pmStepOrder;
 
@@ -260,6 +261,10 @@ export default function RoutineUsageNotesEditor({
     try {
       const updates = buildNoteUpdates(notes, initialProducts);
       if (updates.length === 0) return;
+      if (updates.some(hasOverLimitRoutineNote)) {
+        setError(ROUTINE_NOTE_LIMIT_ERROR);
+        return;
+      }
       await saveRoutineNotes(routineId, updates);
       router.refresh();
       onSaved?.();

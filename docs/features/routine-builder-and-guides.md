@@ -56,6 +56,8 @@ The title, author, and description sit together beside a compact pricing/actions
 
 **Share routine** opens one Spec Sheet preview with independent palette and layout controls. It starts on Normal + Compact. Download image saves the complete PNG, and Share image opens the device’s native share sheet when it supports PNG files. Copy routine link remains available in the panel. The No prices layout has no amounts or totals.
 
+**Copy to builder** in the routine actions menu creates an editable local draft, including for guests. Replacing an existing draft requires confirmation. The builder loads offers for the recipient’s region. Saving requires sign-in and creates a separate routine.
+
 Server/client code loads:
 
 - `GET /api/routines/id/:id` — routine metadata

@@ -12,7 +12,7 @@ test("mixed items preserve custom identity, trim names, and merge only repeated 
     custom,
   ]);
   expect(items).toHaveLength(3);
-  expect(items[0]).toMatchObject({ productId: 7, amNote: "Morning", pmNote: "Night", customName: null });
+  expect(items[0]).toMatchObject({ productId: 7, amNote: "Morning", amStepOrder: null, pmNote: "Night", pmStepOrder: null, customName: null });
   expect(items[1]).toMatchObject({ productId: null, customBrand: "Skin 1004", customName: "Cooling Balm", customPrice: null, customCurrency: null });
   expect(items[2]).toEqual(items[1]);
 });
@@ -20,9 +20,25 @@ test("mixed items preserve custom identity, trim names, and merge only repeated 
 test("custom items preserve the entered price, currency, and AM/PM assignment", () => {
   const [item] = parseRoutineProductItems([{
     ...custom, customPrice: 19.95, customCurrency: "USD",
-    amStepOrder: 1, pmNote: "Use sparingly",
+    amStepOrder: 1, pmNote: "Use sparingly", pmStepOrder: 1,
   }]);
   expect(item).toMatchObject({ customPrice: 19.95, customCurrency: "USD", amStepOrder: 1, amNote: null, pmNote: "Use sparingly", pmStepOrder: 1 });
+});
+
+test("bulk copy preserves unassigned notes beside existing AM and PM steps", () => {
+  const items = parseRoutineProductItems([
+    { productId: 7, category: "serum", amNote: "Morning", amStepOrder: 1, pmNote: "Unassigned", pmStepOrder: null },
+    { ...custom, amNote: "Unassigned", amStepOrder: null, pmNote: "Night", pmStepOrder: 1 },
+  ], { fieldName: "items" });
+
+  expect(items[0]).toMatchObject({ amStepOrder: 1, pmNote: "Unassigned", pmStepOrder: null });
+  expect(items[1]).toMatchObject({ amNote: "Unassigned", amStepOrder: null, pmStepOrder: 1 });
+});
+
+test("bulk save preserves a 200-character note and counts trailing spaces toward the limit", () => {
+  const amNote = "x".repeat(199) + " ";
+  expect(parseRoutineProductItems([{ ...custom, amNote }])[0].amNote).toBe(amNote);
+  expect(() => parseRoutineProductItems([{ ...custom, amNote: amNote + " " }])).toThrow("at most 200");
 });
 
 test.each([

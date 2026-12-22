@@ -9,6 +9,7 @@ import type {
 import { MAX_BUILDER_PRODUCTS } from "@/types/builder";
 import type { ProductCategory } from "@/types/product";
 import type { RoutineProductWithDetails, TimeOfDay } from "@/types/routine";
+import { hasOverLimitRoutineNote, ROUTINE_NOTE_LIMIT_ERROR } from "@/lib/routineNoteLength";
 import { effectiveRoutineProductCategory } from "@/lib/routineProductCategory";
 
 type GridSlot = {
@@ -45,8 +46,8 @@ export function buildRoutineSaveItems(
       if (seen.has(product.id)) continue;
       seen.add(product.id);
       const entry = notesByProduct.get(product.id);
-      const amText = entry?.amNote.trim() || null;
-      const pmText = entry?.pmNote.trim() || null;
+      const amText = entry?.amNote || null;
+      const pmText = entry?.pmNote || null;
       const source = product.kind === "custom" ? {
         productId: null,
         customBrand: product.brand,
@@ -74,6 +75,9 @@ export function assertRoutineSaveItemsValid(
 ): void {
   if (!items.length) {
     throw new Error("Add at least one product before saving your routine.");
+  }
+  if (items.some(hasOverLimitRoutineNote)) {
+    throw new Error(ROUTINE_NOTE_LIMIT_ERROR);
   }
   if (items.length > MAX_BUILDER_PRODUCTS) {
     throw new Error(`Keep your routine to ${MAX_BUILDER_PRODUCTS} products or fewer before saving.`);
@@ -110,7 +114,7 @@ export function hydrateRoutineProductNotesFromApi(
         rows,
         rp,
         "AM",
-        rp.amNote?.trim() ?? "",
+        rp.amNote ?? "",
         rp.amStepOrder,
       );
     }
@@ -119,7 +123,7 @@ export function hydrateRoutineProductNotesFromApi(
         rows,
         rp,
         "PM",
-        rp.pmNote?.trim() ?? "",
+        rp.pmNote ?? "",
         rp.pmStepOrder,
       );
     }

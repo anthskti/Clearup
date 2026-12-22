@@ -28,6 +28,7 @@ import { REGION_CONFIG } from "@/lib/region";
 import { useRegion } from "@/components/RegionProvider";
 import { MAX_BUILDER_PRODUCTS, type BuilderItemId, type CustomBuilderProduct } from "@/types/builder";
 import CustomProductModal, { type CustomProductDetails } from "@/components/routine/CustomProductModal";
+import { BUILDER_DRAFT_KEYS } from "@/lib/copyRoutineToBuilder";
 import { builderPriceInCurrency, summarizeBuilderProducts } from "@/lib/builderPricing";
 
 function AddCategoryProductLink({
@@ -165,6 +166,11 @@ export default function Builder() {
       clearRoutine();
       clearProductNotes();
       setSkinTypeTags([]);
+      try {
+        localStorage.removeItem(BUILDER_DRAFT_KEYS.details);
+      } catch {
+        // The new routine has already been saved.
+      }
       return response.id;
     },
     [routine, noteEntries, clearRoutine, clearProductNotes, setSkinTypeTags],
@@ -547,7 +553,7 @@ export default function Builder() {
               </span>
               {!sessionPending && !sessionUnavailable && !session ? (
                 <Button asChild variant="secondary" className="min-h-11">
-                  <Link href="/login" aria-describedby="builder-save-auth">Log in to save</Link>
+                  <Link href="/login?next=builder" aria-describedby="builder-save-auth">Log in to save</Link>
                 </Button>
               ) : (
               <Button
@@ -573,7 +579,7 @@ export default function Builder() {
           {saveFeedback && (
             <div role="alert" className="mt-3 text-sm text-zinc-700">
               <p>{saveFeedback.message}</p>
-              {saveFeedback.needsLogin && <Link href="/login" className="mt-1 inline-flex min-h-11 items-center font-semibold text-[#0e4a84] underline">Log in</Link>}
+              {saveFeedback.needsLogin && <Link href="/login?next=builder" className="mt-1 inline-flex min-h-11 items-center font-semibold text-[#0e4a84] underline">Log in</Link>}
             </div>
           )}
         </div>

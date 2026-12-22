@@ -12,8 +12,10 @@ import PasswordInput from "@/components/auth/PasswordInput";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 
-export default function LoginForm({ oauthRestriction }: { oauthRestriction: boolean }) {
+export default function LoginForm({ oauthRestriction, returnToBuilder }: { oauthRestriction: boolean; returnToBuilder: boolean }) {
   const router = useRouter();
+  const nextQuery = returnToBuilder ? "next=builder" : "";
+  const destination = returnToBuilder ? "/builder" : "/";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [pending, setPending] = useState<"email" | "google" | null>(null);
@@ -46,7 +48,7 @@ export default function LoginForm({ oauthRestriction }: { oauthRestriction: bool
         setNeedsVerification(error.code === "EMAIL_NOT_VERIFIED");
         return;
       }
-      router.push("/");
+      router.push(destination);
       router.refresh();
     } catch {
       setError("We couldn’t log you in. Check your connection and try again.");
@@ -67,8 +69,8 @@ export default function LoginForm({ oauthRestriction }: { oauthRestriction: bool
     try {
       const { data, error } = await authClient.signIn.social({
         provider: "google",
-        callbackURL: `${window.location.origin}/`,
-        errorCallbackURL: `${window.location.origin}/login`,
+        callbackURL: `${window.location.origin}${destination}`,
+        errorCallbackURL: `${window.location.origin}/login${nextQuery ? `?${nextQuery}` : ""}`,
       });
       if (error || !data?.url) {
         setGoogleError(error?.message || "Google sign-in couldn’t start. Please try again.");
@@ -179,7 +181,7 @@ export default function LoginForm({ oauthRestriction }: { oauthRestriction: bool
         )}
         {needsVerification && (
           <Link
-            href={`/verify-email?email=${encodeURIComponent(email.trim())}`}
+            href={`/verify-email?email=${encodeURIComponent(email.trim())}${nextQuery ? `&${nextQuery}` : ""}`}
             className={`${authLinkClass} text-sm`}
           >
             Verify your email
@@ -196,7 +198,7 @@ export default function LoginForm({ oauthRestriction }: { oauthRestriction: bool
       </form>
       <p className="mt-5 text-sm text-zinc-600">
         New to Clearup?{" "}
-        <Link href="/register" className={authLinkClass}>
+        <Link href={nextQuery ? `/register?${nextQuery}` : "/register"} className={authLinkClass}>
           Create an account
         </Link>
       </p>

@@ -2,7 +2,11 @@ import UserModel from "../models/User";
 import SessionModel from "../models/Session";
 import sequelize from "../db";
 import { Op, QueryTypes, literal, type WhereOptions } from "sequelize";
-import { AdminUserListRow, BasicUserRow, UserDailyCountRow } from "../types/user";
+import {
+  AdminUserListRow,
+  BasicUserRow,
+  UserDailyCountRow,
+} from "../types/user";
 
 export type AdminUserFilters = {
   limit: number;
@@ -43,7 +47,10 @@ export class UserRepository {
         },
       } as any,
       attributes: [
-        [literal(`TO_CHAR("createdAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD')`), "day"],
+        [
+          literal(`TO_CHAR("createdAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD')`),
+          "day",
+        ],
         [literal("COUNT(*)"), "count"],
       ],
       group: ["day"],
@@ -69,7 +76,7 @@ export class UserRepository {
     const { limit, offset, search, role, verified, status } = filters;
     const where: WhereOptions = {};
     if (search) {
-      // Treat SQL LIKE metacharacters in admin search as literal characters.
+      // Treat SQL LIKE meta characters in admin search as literal characters.
       const escapedSearch = search.replace(/[\\%_]/g, "\\$&");
       Object.assign(where, {
         [Op.or]: [
@@ -86,7 +93,9 @@ export class UserRepository {
     const now = new Date();
     if (status === "active") {
       Object.assign(where, {
-        [Op.and]: [{ [Op.or]: [{ banned: false }, { banExpires: { [Op.lte]: now } }] }],
+        [Op.and]: [
+          { [Op.or]: [{ banned: false }, { banExpires: { [Op.lte]: now } }] },
+        ],
       });
     }
     if (status === "suspended") {
@@ -100,7 +109,10 @@ export class UserRepository {
       where,
       limit,
       offset,
-      order: [["createdAt", "DESC"], ["id", "DESC"]],
+      order: [
+        ["createdAt", "DESC"],
+        ["id", "DESC"],
+      ],
       attributes: [
         "id",
         "name",
@@ -125,7 +137,10 @@ export class UserRepository {
     const activityRows = userRows.length
       ? await sequelize.query<{ userId: string; lastActiveAt: Date | string }>(
           'SELECT "userId", "lastActiveAt" FROM "user_activity" WHERE "userId" IN (:userIds)',
-          { replacements: { userIds: userRows.map((user) => user.id) }, type: QueryTypes.SELECT },
+          {
+            replacements: { userIds: userRows.map((user) => user.id) },
+            type: QueryTypes.SELECT,
+          },
         )
       : [];
     const activityByUserId = new Map(
@@ -137,15 +152,19 @@ export class UserRepository {
       const createdAt =
         raw instanceof Date ? raw.toISOString() : String(raw ?? "");
       const expiry = u.banExpires as unknown;
-      const banExpires = expiry instanceof Date
-        ? expiry.toISOString()
-        : expiry
-          ? new Date(String(expiry)).toISOString()
-          : null;
+      const banExpires =
+        expiry instanceof Date
+          ? expiry.toISOString()
+          : expiry
+            ? new Date(String(expiry)).toISOString()
+            : null;
       const lastActive = activityByUserId.get(u.id);
-      const lastActiveAt = lastActive instanceof Date
-        ? lastActive.toISOString()
-        : lastActive ? new Date(String(lastActive)).toISOString() : null;
+      const lastActiveAt =
+        lastActive instanceof Date
+          ? lastActive.toISOString()
+          : lastActive
+            ? new Date(String(lastActive)).toISOString()
+            : null;
       const accountStatus: AdminUserListRow["accountStatus"] =
         u.banned && (!banExpires || new Date(banExpires) > now)
           ? banExpires
@@ -185,7 +204,11 @@ export class UserRepository {
       attributes: ["banned", "banReason", "banExpires"],
     });
     if (!user) return null;
-    return { banned: user.banned, banReason: user.banReason, banExpires: user.banExpires };
+    return {
+      banned: user.banned,
+      banReason: user.banReason,
+      banExpires: user.banExpires,
+    };
   }
 
   async moderateUser(
@@ -204,20 +227,27 @@ export class UserRepository {
       if (isProtected(target)) return "protected";
 
       const now = new Date();
-      const fields = moderation.action === "restore"
-        ? { banned: false, banReason: null, banExpires: null }
-        : moderation.action === "suspend"
-          ? {
-              banned: true,
-              banReason: moderation.reason,
-              banExpires: new Date(
-                now.getTime() + moderation.durationDays * 86_400_000,
-              ),
-            }
-          : { banned: true, banReason: moderation.reason, banExpires: null };
-      const [count] = await UserModel.update(fields, { where: { id: userId }, transaction });
+      const fields =
+        moderation.action === "restore"
+          ? { banned: false, banReason: null, banExpires: null }
+          : moderation.action === "suspend"
+            ? {
+                banned: true,
+                banReason: moderation.reason,
+                banExpires: new Date(
+                  now.getTime() + moderation.durationDays * 86_400_000,
+                ),
+              }
+            : { banned: true, banReason: moderation.reason, banExpires: null };
+      const [count] = await UserModel.update(fields, {
+        where: { id: userId },
+        transaction,
+      });
       if (!count) return null;
-      await SessionModel.update({ expiresAt: now }, { where: { userId }, transaction });
+      await SessionModel.update(
+        { expiresAt: now },
+        { where: { userId }, transaction },
+      );
       const banExpires = fields.banExpires;
       const accountStatus: ModerationResult["accountStatus"] =
         moderation.action === "restore"

@@ -24,7 +24,7 @@ test.each([
   ["invalid product ID", "rejects an invalid product ID without saving the valid first edit"],
   ["no editable fields", "rejects an entry with no editable fields without saving the valid first edit"],
   ["non-string note", "rejects a non-string note without saving the valid first edit"],
-  ["oversized note", "rejects a note over 4096 characters without saving the valid first edit"],
+  ["oversized note", "rejects a note over 200 characters including trailing spaces without saving the valid first edit"],
   ["negative order", "rejects a negative step order without saving the valid first edit"],
   ["fractional order", "rejects a fractional step order without saving the valid first edit"],
   ["foreign-routine product", "rejects a product belonging to another routine without saving the valid first edit"],

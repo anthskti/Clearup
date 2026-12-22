@@ -1,3 +1,4 @@
+import { BUILDER_DRAFT_KEYS } from "@/lib/copyRoutineToBuilder";
 import type { Region } from "@/lib/region";
 import { useRegion } from "@/components/RegionProvider";
 import { useState, useEffect, useCallback, useSyncExternalStore, useRef } from "react";
@@ -39,7 +40,7 @@ const OTHER_SLOT: RoutineSlot = {
   products: [],
 };
 
-const STORAGE_KEY = "builder-routine";
+const STORAGE_KEY = BUILDER_DRAFT_KEYS.routine;
 
 function createEmptyRoutine(): RoutineSlot[] {
   return CORE_ROUTINE_SLOTS.map((slot) => ({ ...slot, products: [] }));
@@ -290,7 +291,7 @@ export const useBuilderRoutine = () => {
       const { product, category } = event.detail;
       addProductToSlot(category, product);
       try {
-        localStorage.removeItem("pending-routine-add");
+        localStorage.removeItem(BUILDER_DRAFT_KEYS.pendingAdd);
       } catch {
         // Draft persistence reports storage failures without breaking the add.
       }
@@ -304,14 +305,14 @@ export const useBuilderRoutine = () => {
     // Check for pending add in localStorage (from page navigation)
     const checkPendingAdd = () => {
       try {
-        const pendingAdd = localStorage.getItem("pending-routine-add");
+        const pendingAdd = localStorage.getItem(BUILDER_DRAFT_KEYS.pendingAdd);
         if (pendingAdd) {
           const data = JSON.parse(pendingAdd);
           // Only process if it's recent (within last 30 seconds)
           if (Date.now() - data.timestamp < 30000) {
             addProductToSlot(data.category, data.product);
           }
-          localStorage.removeItem("pending-routine-add");
+          localStorage.removeItem(BUILDER_DRAFT_KEYS.pendingAdd);
         }
       } catch (e) {
         console.error("Failed to read pending routine add", e);

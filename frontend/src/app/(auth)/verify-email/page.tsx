@@ -19,6 +19,8 @@ function verificationFailure(message: string): VerificationState {
 
 function VerifyEmailContent() {
   const searchParams = useSearchParams();
+  const returnToBuilder = searchParams.get("next") === "builder";
+  const loginHref = returnToBuilder ? "/login?next=builder" : "/login";
   const token = searchParams.get("token");
   const verified = searchParams.get("verified") === "1";
   const queryError = searchParams.get("error");
@@ -88,7 +90,7 @@ function VerifyEmailContent() {
     try {
       const { error } = await authClient.sendVerificationEmail({
         email,
-        callbackURL: `${window.location.origin}/verify-email?verified=1`,
+        callbackURL: `${window.location.origin}/verify-email?verified=1${returnToBuilder ? "&next=builder" : ""}`,
       });
       if (error) {
         setResendState("error");
@@ -124,7 +126,7 @@ function VerifyEmailContent() {
         description="Your email address is confirmed. You’re ready to continue."
       >
         <Button asChild variant="secondary" className="min-h-11 w-full">
-          <Link href={session?.user?.id ? "/" : "/login"}>
+          <Link href={session?.user?.id ? (returnToBuilder ? "/builder" : "/") : loginHref}>
             {session?.user?.id ? "Continue to Clearup" : "Continue to log in"}
           </Link>
         </Button>
@@ -183,7 +185,7 @@ function VerifyEmailContent() {
           {resendState === "loading" ? "Sending email…" : "Resend verification email"}
         </Button>
       )}
-      <Link href="/login" className={`${authLinkClass} mt-4 text-sm`}>
+      <Link href={loginHref} className={`${authLinkClass} mt-4 text-sm`}>
         Back to log in
       </Link>
     </AuthPage>

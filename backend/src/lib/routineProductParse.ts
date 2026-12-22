@@ -39,8 +39,7 @@ export function parseOptionalStepField(
   return parsePositiveInt(value, label);
 }
 
-/** PATCH payloads: undefined means "leave unchanged". */
-export function parseOptionalUserNote(
+function parseNote(
   value: unknown,
   label: string,
 ): string | null | undefined {
@@ -49,18 +48,21 @@ export function parseOptionalUserNote(
   if (typeof value !== "string") {
     throw new RoutineProductValidationError(`${label} must be a string`);
   }
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  if (trimmed.length > MAX_USER_NOTE_LENGTH) {
+  if (value.length > MAX_USER_NOTE_LENGTH) {
     throw new RoutineProductValidationError(
       `${label} must be at most ${MAX_USER_NOTE_LENGTH} characters`,
     );
   }
-  return trimmed;
+  return value.trim() ? value : null;
 }
 
-/** Bulk create: missing note becomes null. */
+/** PATCH payloads: undefined means "leave unchanged". */
+export function parseOptionalUserNote(value: unknown, label: string): string | null | undefined {
+  const note = parseNote(value, label);
+  return typeof note === "string" ? note.trim() : note;
+}
+
+/** Bulk create: preserve copied text and use null for missing notes. */
 export function parseUserNote(value: unknown, label: string): string | null {
-  const parsed = parseOptionalUserNote(value, label);
-  return parsed === undefined ? null : parsed;
+  return parseNote(value, label) ?? null;
 }

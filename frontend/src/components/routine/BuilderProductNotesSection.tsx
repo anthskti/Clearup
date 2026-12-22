@@ -3,19 +3,21 @@
 import { memo, useId, useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { RoutineNoteDisplay } from "@/types/builder";
+import { MAX_ROUTINE_NOTE_LENGTH } from "@/lib/routineNoteLength";
+import type { BuilderNoteRow } from "@/types/builder";
 import type { ProductCategory } from "@/types/product";
 import type { TimeOfDay } from "@/types/routine";
 import type { BuilderItemId } from "@/types/builder";
 import AddProductNoteModal, {
   type ModalProductOption,
 } from "./AddProductNoteModal";
+import RoutineNoteCounter from "./RoutineNoteCounter";
 import RoutineNoteItemHeader from "./RoutineNoteItemHeader";
 
 interface BuilderProductNotesSectionProps {
   modalProducts: ModalProductOption[];
-  morningNotes: RoutineNoteDisplay[];
-  eveningNotes: RoutineNoteDisplay[];
+  morningNotes: BuilderNoteRow[];
+  eveningNotes: BuilderNoteRow[];
   onAddNote: (
     productId: BuilderItemId,
     category: ProductCategory,
@@ -42,7 +44,7 @@ const NoteColumn = memo(function NoteColumn({
   accentClass: string;
   dotClass: string;
   timeOfDay: TimeOfDay;
-  notes: RoutineNoteDisplay[];
+  notes: BuilderNoteRow[];
   hasProducts: boolean;
   availableCount: number;
   onAddClick: () => void;
@@ -88,6 +90,8 @@ const NoteColumn = memo(function NoteColumn({
             />
             <textarea
               aria-label={`${title} notes for ${note.productName}`}
+              aria-describedby={`${id}-${note.productId}-count`}
+              aria-invalid={note.userNote.length > MAX_ROUTINE_NOTE_LENGTH}
               value={note.userNote}
               onChange={(e) =>
                 onUpdateNote(note.productId, timeOfDay, e.target.value)
@@ -96,6 +100,7 @@ const NoteColumn = memo(function NoteColumn({
               placeholder="e.g. Apply two drops after toner."
               rows={2}
             />
+            <RoutineNoteCounter id={`${id}-${note.productId}-count`} length={note.userNote.length} />
             <button
               type="button"
               onClick={() => onRemoveNote(note.productId, timeOfDay)}
