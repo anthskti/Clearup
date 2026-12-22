@@ -200,7 +200,7 @@ export default function RoutineSharePanel({ routineId, data }: { routineId: stri
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)} aria-haspopup="dialog" className="min-h-11 bg-white">
+      <Button variant="outline" onClick={() => setOpen(true)} aria-haspopup="dialog" className="min-h-11 border-zinc-200 bg-white text-zinc-600 shadow-sm hover:bg-zinc-50">
         <Share2 aria-hidden="true" /> Share routine
       </Button>
       {open && <ShareDialog routineId={routineId} data={data} onClose={() => setOpen(false)} />}

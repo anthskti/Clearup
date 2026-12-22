@@ -25,7 +25,11 @@ function Header() {
   const [isProductsPinnedOpen, setIsProductsPinnedOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [mobileProductsOpen, setMobileProductsOpen] = useState(false);
-  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
   const [navPath, setNavPath] = useState(path);
   const profileDropdownRef = useRef<HTMLDivElement>(null);
   const productsDropdownRef = useRef<HTMLDivElement>(null);
@@ -36,7 +40,12 @@ function Header() {
   const mobileButtonRef = useRef<HTMLButtonElement>(null);
   const mobileDrawerRef = useRef<HTMLElement>(null);
   const mobileCloseRef = useRef<HTMLButtonElement>(null);
-  const { data: session, isPending, error: sessionError, refetch: refetchSession } = authClient.useSession();
+  const {
+    data: session,
+    isPending,
+    error: sessionError,
+    refetch: refetchSession,
+  } = authClient.useSession();
   const { isAdmin } = useEffectiveRole();
   const isProductsMenuOpen = isProductsOpen || isProductsPinnedOpen;
   const isHeaderMenuOpen = isProductsMenuOpen || isProfileOpen || mobileNavOpen;
@@ -69,7 +78,8 @@ function Header() {
       }
     };
     document.addEventListener("pointerdown", handleClickOutside);
-    return () => document.removeEventListener("pointerdown", handleClickOutside);
+    return () =>
+      document.removeEventListener("pointerdown", handleClickOutside);
   }, []);
 
   useEffect(() => {
@@ -124,7 +134,7 @@ function Header() {
       if (event.key !== "Tab") return;
 
       const focusable = mobileDrawerRef.current?.querySelectorAll<HTMLElement>(
-        'a[href], button:not([disabled])',
+        "a[href], button:not([disabled])",
       );
       if (!focusable?.length) return;
       const first = focusable[0];
@@ -218,28 +228,30 @@ function Header() {
           />
 
           <div className="flex items-center justify-end gap-2">
-          <ProfileMenu
-            mounted={mounted}
-            isPending={isPending}
-            isAuthenticated={Boolean(session)}
-            isAdmin={isAdmin}
-            isProfileOpen={isProfileOpen}
-            userName={session?.user.name}
-            userEmail={session?.user.email}
-            userImage={session?.user.image}
-            profileDropdownRef={profileDropdownRef}
-            profileButtonRef={profileButtonRef}
-            setIsProfileOpen={setIsProfileOpen}
-            setIsProductsOpen={setIsProductsOpen}
-            setIsProductsPinnedOpen={setIsProductsPinnedOpen}
-            onSignOut={handleSignOut}
-            sessionUnavailable={Boolean(sessionError && isTemporaryAuthError(sessionError))}
-            retryAt={getSessionRetryAt()}
-            onRetrySession={refetchSession}
-          />
-          <Suspense fallback={<span className="size-11" aria-hidden />}>
-            <RegionSelector />
-          </Suspense>
+            <Suspense fallback={<span className="size-11" aria-hidden />}>
+              <RegionSelector />
+            </Suspense>
+            <ProfileMenu
+              mounted={mounted}
+              isPending={isPending}
+              isAuthenticated={Boolean(session)}
+              isAdmin={isAdmin}
+              isProfileOpen={isProfileOpen}
+              userName={session?.user.name}
+              userEmail={session?.user.email}
+              userImage={session?.user.image}
+              profileDropdownRef={profileDropdownRef}
+              profileButtonRef={profileButtonRef}
+              setIsProfileOpen={setIsProfileOpen}
+              setIsProductsOpen={setIsProductsOpen}
+              setIsProductsPinnedOpen={setIsProductsPinnedOpen}
+              onSignOut={handleSignOut}
+              sessionUnavailable={Boolean(
+                sessionError && isTemporaryAuthError(sessionError),
+              )}
+              retryAt={getSessionRetryAt()}
+              onRetrySession={refetchSession}
+            />
           </div>
         </nav>
       </header>

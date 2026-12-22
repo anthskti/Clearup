@@ -230,20 +230,35 @@ export async function renderRoutineCard(
     const title = wrapText(ctx, data.title, CONTENT_WIDTH);
     title.forEach((line, index) => text(line, INSET, 33 + index * 48, `700 46px ${font}`));
     let y = 37 + title.length * 48;
-    ctx.font = `14px ${MONO}`;
+    const metadataFont = `14px ${MONO}`;
+    const metadataValueFont = `700 ${metadataFont}`;
+    const skinTypePrefix = "Skin type ";
+    ctx.font = metadataFont;
+    const skinTypePrefixWidth = ctx.measureText(skinTypePrefix).width;
+    ctx.font = metadataValueFont;
     const metaLines = data.skinTypes.length
-      ? wrapText(ctx, `Skin type ${data.skinTypes.join(" / ")}`, CONTENT_WIDTH)
+      ? wrapText(ctx, skinTypePrefix + data.skinTypes.join(" / "), CONTENT_WIDTH)
       : [];
-    if (data.author) {
+    const author = data.author?.trim();
+    if (author) {
+      const handle = `@${author}`;
       const last = metaLines.at(-1);
-      const combined = `${last}  |  ${data.author}`;
+      const combined = `${last}  |  ${handle}`;
       if (last && ctx.measureText(combined).width <= CONTENT_WIDTH) {
         metaLines[metaLines.length - 1] = combined;
       } else {
-        metaLines.push(...wrapText(ctx, data.author, CONTENT_WIDTH));
+        metaLines.push(...wrapText(ctx, handle, CONTENT_WIDTH));
       }
     }
-    metaLines.forEach((line, index) => text(line, INSET, y + index * 19, `14px ${MONO}`, colors.muted));
+    metaLines.forEach((line, index) => {
+      const lineY = y + index * 19;
+      if (index === 0 && data.skinTypes.length) {
+        text(skinTypePrefix, INSET, lineY, metadataFont, colors.muted);
+        text(line.slice(skinTypePrefix.length), INSET + skinTypePrefixWidth, lineY, metadataValueFont);
+      } else {
+        text(line, INSET, lineY, metadataValueFont);
+      }
+    });
     y += metaLines.length * 19 + 17;
 
     if (grouped) {

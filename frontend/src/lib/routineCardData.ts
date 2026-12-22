@@ -26,13 +26,16 @@ export const routineCardPalettes = { normal: "Normal", ink: "Ink" } as const;
 export const routineCardLayouts = {
   full: "Full",
   compact: "Compact",
-  products: "Products only",
-  inventory: "No prices",
+  products: "List",
+  inventory: "No $",
 } as const;
 export type RoutineCardPalette = keyof typeof routineCardPalettes;
 export type RoutineCardLayout = keyof typeof routineCardLayouts;
 
-export function usesRoutineCardPeriods(data: RoutineCardData, layout: RoutineCardLayout) {
+export function usesRoutineCardPeriods(
+  data: RoutineCardData,
+  layout: RoutineCardLayout,
+) {
   return data.assignedCount > 0 && (layout === "full" || layout === "compact");
 }
 

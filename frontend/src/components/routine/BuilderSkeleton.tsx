@@ -45,11 +45,11 @@ export default function BuilderSkeleton() {
               <Skeleton className="h-4 w-12" />
             </div>
           </div>
-          <div className="space-y-4 md:space-y-0">
+          <div>
             {SLOT_LABELS.map((label) => (
               <div
                 key={label}
-                className="grid grid-cols-1 gap-4 rounded-xl border border-zinc-200 bg-white p-4 shadow-sm md:grid-cols-12 md:items-center md:rounded-none md:border-0 md:border-b md:border-zinc-200 md:bg-transparent md:px-2 md:py-5 md:shadow-none"
+                className="grid grid-cols-1 gap-4 border-b border-zinc-200 p-4 md:grid-cols-12 md:items-center md:px-2 md:py-5"
               >
                 <div className="md:col-span-2">
                   <Skeleton className="h-4 w-20" />

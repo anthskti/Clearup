@@ -299,13 +299,13 @@ export default function Builder() {
         </div>
 
         {/* Builder */}
-        <div className="space-y-4 md:space-y-0">
+        <div>
           {routine.map((step) => (
             <div
               key={step.id}
               className={`
-              group bg-white rounded-xl border border-zinc-200 shadow-sm p-4 grid grid-cols-1 gap-4 transition-all hover:bg-zinc-50/50
-              md:bg-transparent md:rounded-none md:border-0 md:border-b md:border-zinc-200 md:shadow-none md:px-2 md:py-5 md:grid-cols-12 md:gap-y-4 md:items-center
+              group grid grid-cols-1 gap-4 border-b border-zinc-200 p-4 transition-all hover:bg-zinc-50/50
+              md:px-2 md:py-5 md:grid-cols-12 md:gap-y-4 md:items-center
               `}
             >
               {/* Category Label */}
