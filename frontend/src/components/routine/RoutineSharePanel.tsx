@@ -15,6 +15,9 @@ import {
 } from "@/lib/routineCardData";
 import type { prepareRoutineCardImages } from "@/lib/routineCardExport";
 
+const shareButtonStyle = "min-h-11 border-zinc-200 bg-white text-zinc-600 shadow-sm hover:bg-zinc-50";
+const downloadButtonStyle = "min-h-11 shadow-sm!";
+
 function Selector<T extends string>({ title, labels, value, onChange, columns }: {
   title: string;
   labels: Record<T, string>;
@@ -146,9 +149,9 @@ function ShareDialog({ routineId, data, onClose }: { routineId: string; data: Ro
       <div className="flex flex-col gap-4 p-4 sm:p-5">
         <div className="flex items-center justify-between gap-3">
           <h2 id="routine-share-title" className="text-xl font-bold tracking-tight">Share routine</h2>
-          <button type="button" aria-label="Close share panel" onClick={onClose} className="grid size-11 shrink-0 place-items-center rounded-lg hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-[#0e4b84]">
-            <X size={19} aria-hidden="true" />
-          </button>
+          <Button type="button" variant="outline" size="icon" aria-label="Close share panel" onClick={onClose} className={`${shareButtonStyle} size-11`}>
+            <X aria-hidden="true" />
+          </Button>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2.5fr)]">
@@ -190,25 +193,25 @@ function ShareDialog({ routineId, data, onClose }: { routineId: string; data: Ro
           ) : (
             <div className="grid min-h-28 place-content-center gap-2 p-4 text-center text-sm text-zinc-600">
               <p role="status">{hasError ? "Couldn't prepare the image." : "This routine has no products to share."}</p>
-              {hasError && <Button variant="outline" onClick={() => { imageCache.current = null; setRequestVersion((version) => version + 1); }}>Try again</Button>}
+              {hasError && <Button variant="outline" className={shareButtonStyle} onClick={() => { imageCache.current = null; setRequestVersion((version) => version + 1); }}>Try again</Button>}
             </div>
           )}
         </div>
 
         <div className="flex flex-wrap items-start gap-2">
           {card ? (
-            <Button asChild variant="secondary" className="min-h-11">
+            <Button asChild variant="secondary" className={downloadButtonStyle}>
               <a href={card.url} download={card.file.name}><Download aria-hidden="true" /> Download image</a>
             </Button>
           ) : (
-            <Button disabled variant="secondary" className="min-h-11"><Download aria-hidden="true" /> Download image</Button>
+            <Button disabled variant="secondary" className={downloadButtonStyle}><Download aria-hidden="true" /> Download image</Button>
           )}
           {card?.canShare && (
-            <Button variant="outline" onClick={shareImage} disabled={sharing} className="min-h-11">
+            <Button variant="outline" onClick={shareImage} disabled={sharing} className={shareButtonStyle}>
               <Share2 aria-hidden="true" /> Share image
             </Button>
           )}
-          <RoutineShareLink routineId={routineId} compact />
+          <RoutineShareLink routineId={routineId} compact buttonClassName={shareButtonStyle} />
         </div>
         {shareError && <p role="status" className="text-sm text-zinc-600">{shareError}</p>}
       </div>
@@ -220,7 +223,7 @@ export default function RoutineSharePanel({ routineId, data }: { routineId: stri
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)} aria-haspopup="dialog" className="min-h-11 border-zinc-200 bg-white text-zinc-600 shadow-sm hover:bg-zinc-50">
+      <Button variant="outline" onClick={() => setOpen(true)} aria-haspopup="dialog" className={shareButtonStyle}>
         <Share2 aria-hidden="true" /> Share routine
       </Button>
       {open && <ShareDialog routineId={routineId} data={data} onClose={() => setOpen(false)} />}
