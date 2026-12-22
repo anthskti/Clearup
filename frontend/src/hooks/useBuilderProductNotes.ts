@@ -1,3 +1,4 @@
+import { BUILDER_DRAFT_KEYS } from "@/lib/copyRoutineToBuilder";
 import {
   useCallback,
   useMemo,
@@ -13,7 +14,7 @@ import type { ProductCategory } from "@/types/product";
 import type { TimeOfDay } from "@/types/routine";
 import { useBuilderDraftPersistence } from "@/hooks/useBuilderDraftPersistence";
 
-const STORAGE_KEY = "builder-product-notes";
+const STORAGE_KEY = BUILDER_DRAFT_KEYS.notes;
 const emptySubscribe = () => () => {};
 
 function emptyEntry(
@@ -64,7 +65,7 @@ function reindexAll(entries: BuilderProductNoteEntry[]): BuilderProductNoteEntry
 
 function dropEmptyEntries(entries: BuilderProductNoteEntry[]): BuilderProductNoteEntry[] {
   return entries.filter(
-    (e) => e.amStepOrder !== null || e.pmStepOrder !== null,
+    (e) => e.amStepOrder !== null || e.pmStepOrder !== null || e.amNote !== "" || e.pmNote !== "",
   );
 }
 

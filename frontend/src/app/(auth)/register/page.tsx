@@ -1,8 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { Suspense, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import AuthPage, {
   authInputClass,
   authLabelClass,
@@ -15,8 +15,10 @@ import PasswordRequirements, {
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 
-export default function RegisterPage() {
+function RegisterForm() {
   const router = useRouter();
+  const returnToBuilder = useSearchParams().get("next") === "builder";
+  const nextQuery = returnToBuilder ? "&next=builder" : "";
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -38,14 +40,14 @@ export default function RegisterPage() {
         email: email.trim(),
         password,
         name: name.trim(),
-        callbackURL: `${window.location.origin}/verify-email?verified=1`,
+        callbackURL: `${window.location.origin}/verify-email?verified=1${nextQuery}`,
       });
       if (error) {
         setError(error.message || "We couldn’t create your account. Please try again.");
         return;
       }
       setCreated(true);
-      router.replace(`/verify-email?email=${encodeURIComponent(email.trim())}`);
+      router.replace(`/verify-email?email=${encodeURIComponent(email.trim())}${nextQuery}`);
     } catch {
       setError("We couldn’t create your account. Check your connection and try again.");
     } finally {
@@ -135,10 +137,14 @@ export default function RegisterPage() {
       </form>
       <p className="mt-5 text-sm text-zinc-600">
         Already have an account?{" "}
-        <Link href="/login" className={authLinkClass}>
+        <Link href={returnToBuilder ? "/login?next=builder" : "/login"} className={authLinkClass}>
           Log in
         </Link>
       </p>
     </AuthPage>
   );
+}
+
+export default function RegisterPage() {
+  return <Suspense><RegisterForm /></Suspense>;
 }

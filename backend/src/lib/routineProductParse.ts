@@ -62,5 +62,5 @@ export function parseOptionalUserNote(
 /** Bulk create: missing note becomes null. */
 export function parseUserNote(value: unknown, label: string): string | null {
   const parsed = parseOptionalUserNote(value, label);
-  return parsed === undefined ? null : parsed;
+  return typeof value === "string" && parsed ? value : null;
 }

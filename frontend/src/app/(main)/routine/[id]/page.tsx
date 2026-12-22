@@ -15,7 +15,7 @@ import {
 } from "@/lib/products";
 import { effectiveRoutineProductCategory } from "@/lib/routineProductCategory";
 
-import DeleteRoutineButton from "@/components/routine/DeleteRoutineButton";
+import RoutineActions from "@/components/routine/RoutineActions";
 import RoutineDetailsEditor from "@/components/routine/RoutineDetailsEditor";
 import RoutineUsageSection from "@/components/routine/RoutineUsageSection";
 import { skinTypeLabel } from "@/lib/routineSkinTypeTags";
@@ -206,7 +206,7 @@ export default async function ViewRoutine({ params }: RoutineProps) {
             )}
             <div className="mt-4 flex items-start gap-2">
               <RoutineSharePanel routineId={id} data={shareCard} />
-              {canEditRoutine && <DeleteRoutineButton routineId={routineData.id} />}
+              <RoutineActions routine={{ id: routineData.id, name: routineData.name, description: routineData.description, skinTypeTags: routineData.skinTypeTags, products: routineProducts }} canDelete={canEditRoutine} />
             </div>
           </aside>
         </header>

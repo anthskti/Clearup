@@ -45,8 +45,8 @@ export function buildRoutineSaveItems(
       if (seen.has(product.id)) continue;
       seen.add(product.id);
       const entry = notesByProduct.get(product.id);
-      const amText = entry?.amNote.trim() || null;
-      const pmText = entry?.pmNote.trim() || null;
+      const amText = entry?.amNote || null;
+      const pmText = entry?.pmNote || null;
       const source = product.kind === "custom" ? {
         productId: null,
         customBrand: product.brand,
