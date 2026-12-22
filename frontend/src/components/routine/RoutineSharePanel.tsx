@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Download, Share2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import RoutineShareLink from "./RoutineShareLink";
 import {
   routineCardLayouts,
@@ -53,13 +54,13 @@ function ShareDialog({ routineId, data, onClose }: { routineId: string; data: Ro
   const pngCache = useRef(new Map<string, Blob>());
   const [palette, setPalette] = useState<RoutineCardPalette>("normal");
   const [layout, setLayout] = useState<RoutineCardLayout>("compact");
-  const [attempt, setAttempt] = useState(0);
+  const [requestVersion, setRequestVersion] = useState(0);
   const [prepared, setPrepared] = useState<PreparedCard | null>(null);
   const [errorKey, setErrorKey] = useState("");
   const [sharing, setSharing] = useState(false);
   const [shareError, setShareError] = useState("");
   const selection = `${palette}-${layout}`;
-  const request = `${selection}-${attempt}`;
+  const request = `${selection}-${requestVersion}`;
   const card = prepared?.key === request && prepared.source === data ? prepared : null;
   const hasError = errorKey === request;
   const hasProducts = data.products.length > 0;
@@ -151,8 +152,14 @@ function ShareDialog({ routineId, data, onClose }: { routineId: string; data: Ro
         </div>
 
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2.5fr)]">
-          <Selector title="Palette" labels={routineCardPalettes} value={palette} onChange={setPalette} columns="grid-cols-2" />
-          <Selector title="Layout" labels={routineCardLayouts} value={layout} onChange={setLayout} columns="grid-cols-2 sm:grid-cols-4" />
+          <Selector title="Palette" labels={routineCardPalettes} value={palette} onChange={(value) => {
+            setPalette(value);
+            setRequestVersion((version) => version + 1);
+          }} columns="grid-cols-2" />
+          <Selector title="Layout" labels={routineCardLayouts} value={layout} onChange={(value) => {
+            setLayout(value);
+            setRequestVersion((version) => version + 1);
+          }} columns="grid-cols-2 sm:grid-cols-4" />
         </div>
 
         <div
@@ -161,16 +168,29 @@ function ShareDialog({ routineId, data, onClose }: { routineId: string; data: Ro
           aria-label="Routine card preview"
           aria-busy={hasProducts && !card && !hasError}
           tabIndex={0}
-          className="max-h-[44dvh] overflow-auto rounded-lg border border-zinc-200 bg-zinc-100 focus-visible:outline-2 focus-visible:outline-[#0e4b84]"
+          className={`max-h-[44dvh] overflow-auto rounded-lg border border-zinc-200 bg-zinc-100 focus-visible:outline-2 focus-visible:outline-[#0e4b84] ${hasProducts && !hasError ? "h-[44dvh]" : ""}`}
         >
           {card ? (
             // The preview displays the actual exported PNG at the available panel width.
             // eslint-disable-next-line @next/next/no-img-element
             <img src={card.url} alt={`${data.title}, ${routineCardLayouts[layout]}, ${productCount} products`} className="mx-auto block h-auto w-full max-w-[640px]" />
+          ) : hasProducts && !hasError ? (
+            <div aria-hidden="true" className="h-full space-y-3 overflow-hidden p-4">
+              <Skeleton className="h-6 w-2/3" />
+              {[0, 1, 2, 3].map((row) => (
+                <div key={row} className="flex items-center gap-3 border-t border-zinc-200 pt-3">
+                  <Skeleton className="size-10 shrink-0" />
+                  <div className="flex-1 space-y-2">
+                    <Skeleton className="h-2.5 w-1/3" />
+                    <Skeleton className="h-3 w-3/4" />
+                  </div>
+                </div>
+              ))}
+            </div>
           ) : (
             <div className="grid min-h-28 place-content-center gap-2 p-4 text-center text-sm text-zinc-600">
-              <p role="status">{!hasProducts ? "This routine has no products to share." : hasError ? "Couldn't prepare the image." : "Preparing image…"}</p>
-              {hasError && <Button variant="outline" onClick={() => { imageCache.current = null; setAttempt(attempt + 1); }}>Try again</Button>}
+              <p role="status">{hasError ? "Couldn't prepare the image." : "This routine has no products to share."}</p>
+              {hasError && <Button variant="outline" onClick={() => { imageCache.current = null; setRequestVersion((version) => version + 1); }}>Try again</Button>}
             </div>
           )}
         </div>
