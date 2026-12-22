@@ -1,5 +1,6 @@
 import { savedRoutineItemDetails } from "@/lib/savedRoutineItem";
 import { summarizeRoutinePrices } from "@/lib/routinePricing";
+import { buildRoutineCardData } from "@/lib/routineCardData";
 import { currencyForRegion } from "@/lib/region";
 import { getRequestRegion } from "@/lib/region.server";
 import Link from "next/link";
@@ -18,7 +19,7 @@ import DeleteRoutineButton from "@/components/routine/DeleteRoutineButton";
 import RoutineDetailsEditor from "@/components/routine/RoutineDetailsEditor";
 import RoutineUsageSection from "@/components/routine/RoutineUsageSection";
 import { skinTypeLabel } from "@/lib/routineSkinTypeTags";
-import RoutineShareLink from "@/components/routine/RoutineShareLink";
+import RoutineSharePanel from "@/components/routine/RoutineSharePanel";
 import { getEffectiveUser } from "@/lib/auth";
 import { headers } from "next/headers";
 import { Metadata } from "next";
@@ -134,6 +135,13 @@ export default async function ViewRoutine({ params }: RoutineProps) {
     .filter((product) => getDisplayPrice(product.id) !== null).length;
   const missingPriceCount = totalItems - pricedItems;
   const authorName = routineData.author?.name || "Clearup User";
+  const shareCard = buildRoutineCardData({
+    title: routineData.name,
+    author: routineData.author?.name ?? null,
+    skinTypes: routineData.skinTypeTags.map(skinTypeLabel),
+    currency,
+  }, finalRoutine.flatMap((slot) => slot.products), getDisplayPrice);
+  const description = routineData.description?.trim();
 
   return (
     <div className="relative min-h-screen w-full bg-[#F8F8F8]">
@@ -145,78 +153,63 @@ export default async function ViewRoutine({ params }: RoutineProps) {
         gradientTo="#f0f8fc"
         flip={true}
       />
-      <div className="relative z-1 max-w-6xl mx-auto px-4 pt-34 pb-20 sm:px-6">
-        <header className="mb-6 grid gap-6 md:grid-cols-[minmax(0,1fr)_320px] md:gap-8 lg:grid-cols-[minmax(0,1fr)_480px]">
+      <div className="relative z-1 max-w-6xl mx-auto px-4 pt-28 pb-20 sm:px-6 sm:pt-32">
+        <header className="mb-8 grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_17rem] md:gap-8 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-12">
           <div className="min-w-0">
-            <h1 className="break-words text-3xl font-bold leading-tight tracking-tight text-zinc-900 sm:text-4xl">
+            <h1 className="text-[1.75rem] font-bold leading-tight tracking-tight text-zinc-900 [overflow-wrap:anywhere] sm:text-4xl">
               {routineData.name}
             </h1>
-            <p className="mt-3 text-sm text-zinc-500">
-              by <span className="font-medium text-zinc-700">{authorName}</span>
+            <p className="mt-2 text-sm text-zinc-600">
+              by <span className="font-medium text-zinc-800">{authorName}</span>
             </p>
-            {(canEditRoutine || routineData.description?.trim()) && (
-              <div className="mt-4 max-w-prose">
-                {canEditRoutine && (
-                  <div className="mb-1 flex items-center justify-between gap-3 md:justify-start">
-                    <h2 className="text-sm font-medium text-zinc-500">
-                      Description
-                    </h2>
-                    <RoutineDetailsEditor
-                      routineId={routineData.id}
-                      canEdit
-                      initialDescription={routineData.description}
-                    />
-                  </div>
-                )}
-                {routineData.description?.trim() && (
-                  <p className="whitespace-pre-wrap break-words text-base leading-relaxed text-zinc-600">
-                    {routineData.description}
-                  </p>
-                )}
+
+            {description ? (
+              <section aria-labelledby="routine-description-title" className="mt-2 min-w-0">
+                <div className="flex min-h-11 items-center gap-3">
+                  <h2 id="routine-description-title" className="text-sm font-semibold text-zinc-900">About this routine</h2>
+                  {canEditRoutine && (
+                    <RoutineDetailsEditor routineId={routineData.id} canEdit initialDescription={routineData.description} />
+                  )}
+                </div>
+                <div className="max-w-[65ch] space-y-3 text-base leading-7 text-zinc-800 [overflow-wrap:anywhere]">
+                  {description.split(/\n\s*\n/).map((paragraph, index) => (
+                    <p key={index} className="whitespace-pre-wrap">{paragraph}</p>
+                  ))}
+                </div>
+              </section>
+            ) : canEditRoutine ? (
+              <div className="mt-1 -ml-2">
+                <RoutineDetailsEditor routineId={routineData.id} canEdit initialDescription={routineData.description} />
               </div>
-            )}
+            ) : null}
           </div>
+
           <aside
             aria-label="Routine total price"
-            className="self-start rounded-2xl border border-zinc-200 bg-white p-5"
+            className="min-w-0 border-t border-zinc-200 pt-5 md:border-t-0 md:border-l md:pt-1 md:pl-6 lg:pl-8"
           >
-            <div className="flex flex-col items-start gap-4 sm:flex-row sm:flex-wrap sm:justify-between">
-              <div>
-                <h2 className="text-sm font-medium text-zinc-500">
-                  Estimated total
-                </h2>
-                <p className="mt-2 text-2xl font-semibold tracking-tight text-zinc-900">
-                  {totalPrice === null ? "-" : `${currency} $${totalPrice.toFixed(2)}`}
-                </p>
-                <p className="mt-1 text-xs text-zinc-500">
-                  {totalItems} products
-                  {missingPriceCount > 0
-                    ? ` · partial, ${missingPriceCount} missing price${missingPriceCount === 1 ? "" : "s"}`
-                    : " · all products priced"}
-                </p>
-              </div>
-              {routineData.skinTypeTags.length > 0 && (
-                <div className="max-w-32">
-                  <p className="mb-2 text-xs font-medium text-zinc-500">
-                    Skin types
-                  </p>
-                  <p className="text-sm leading-relaxed text-zinc-700">
-                    {routineData.skinTypeTags.map(skinTypeLabel).join(" · ")}
-                  </p>
-                </div>
-              )}
-            </div>
-            <div className="mt-4 flex items-start gap-2 border-t border-zinc-100 pt-4">
-              <RoutineShareLink routineId={id} />
-              {canEditRoutine && (
-                <DeleteRoutineButton routineId={routineData.id} />
-              )}
+            <h2 className="text-sm font-medium text-zinc-600">Estimated total</h2>
+            <p className="mt-1 text-2xl font-semibold tracking-tight text-zinc-900">
+              {totalPrice === null ? "-" : `${currency} $${totalPrice.toFixed(2)}`}
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-zinc-600">
+              {totalItems} products
+              {missingPriceCount > 0
+                ? ` · partial, ${missingPriceCount} missing price${missingPriceCount === 1 ? "" : "s"}`
+                : " · all products priced"}
+            </p>
+            {routineData.skinTypeTags.length > 0 && (
+              <p className="mt-3 text-xs leading-relaxed text-zinc-600">
+                <span className="font-medium text-zinc-700">Skin types: </span>
+                {routineData.skinTypeTags.map(skinTypeLabel).join(" · ")}
+              </p>
+            )}
+            <div className="mt-4 flex items-start gap-2">
+              <RoutineSharePanel routineId={id} data={shareCard} />
+              {canEditRoutine && <DeleteRoutineButton routineId={routineData.id} />}
             </div>
           </aside>
         </header>
-        {routineProducts.some((item) => item.customPrice !== null && item.productId === null) && (
-          <p className="mb-4 text-xs text-zinc-500">Includes user-entered prices when they match {currency}. Other currencies are excluded from totals.</p>
-        )}
 
         <section aria-labelledby="routine-products-title">
           <div className="mb-4 flex items-baseline justify-between gap-3">
@@ -237,15 +230,15 @@ export default async function ViewRoutine({ params }: RoutineProps) {
           </div>
 
           {/* Showing Route */}
-          <div className="space-y-4 md:space-y-0">
+          <div>
             {finalRoutine.map((step) => {
               const stepPrice = sumDisplayPrices(step.products);
               return (
                 <div
                   key={step.id}
                   className={`
-              group bg-white rounded-xl border border-zinc-200 shadow-sm p-4 grid grid-cols-1 gap-4 transition-all hover:bg-zinc-50/50
-              md:bg-transparent md:rounded-none md:border-0 md:border-b md:border-zinc-200 md:shadow-none md:px-2 md:py-5 md:grid-cols-12 md:gap-y-4 md:items-center
+              group grid grid-cols-1 gap-4 border-b border-zinc-200 p-4 transition-all hover:bg-zinc-50/50
+              md:px-2 md:py-5 md:grid-cols-12 md:gap-y-4 md:items-center
               `}
                 >
                   {/* Category Label */}

@@ -52,6 +52,10 @@ The builder shares the catalog's browser offer cache (60 seconds, at most 200 pr
 
 **Route:** `/routine/[id]`
 
+The title, author, and description sit together beside a compact pricing/actions column on desktop. Mobile shows the description before pricing and the Share routine button. Empty descriptions are hidden from viewers, with an Add description action for owners. The product grid continues to match the builder, and AM/PM order remains in the notes section.
+
+**Share routine** opens one Spec Sheet preview with independent palette and layout controls. It starts on Normal + Compact. Download image saves the complete PNG, and Share image opens the device’s native share sheet when it supports PNG files. Copy routine link remains available in the panel. The No prices layout has no amounts or totals.
+
 Server/client code loads:
 
 - `GET /api/routines/id/:id` — routine metadata
