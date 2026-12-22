@@ -26,6 +26,13 @@ const nextConfig: NextConfig = {
     imageSizes: [32, 48, 64, 96, 128, 256],
     minimumCacheTTL: 60 * 60 * 24 * 30,
     remotePatterns: [
+      // Same-origin optimization lets routine cards render these catalog photos into a PNG.
+      {
+        protocol: "https",
+        hostname: "pub-5cc673125d754f55a45ccbbb0ac600b2.r2.dev",
+        port: "",
+        pathname: "/products/**",
+      },
       // Generic Cloudfront
       {
         protocol: "https",

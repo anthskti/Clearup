@@ -1,3 +1,5 @@
+import type { Region } from "./region";
+import { buildProductPriceCondition } from "./productPriceQuery";
 import sequelize from "../db";
 import { Op, WhereOptions } from "sequelize";
 import { parseSkinTypes } from "./csvProductImport";
@@ -12,7 +14,7 @@ export const LABEL_FILTER_INDEX: Record<string, number> = {
   effect: 0,
   concern: 0,
   spf: 0,
-  activeIngredient: 0, 
+  activeIngredient: 0,
   concentration: 1, // serum
   finish: 1, // moisturizer and sunscreen
   format: 1, // toner and eye-care
@@ -38,6 +40,7 @@ export interface ProductSearchFilters {
   attributeFilters?: Record<string, string[]>;
   minPrice?: number;
   maxPrice?: number;
+  region?: Region;
 }
 
 function parsePriceParam(raw: unknown): number | undefined {
@@ -59,12 +62,11 @@ function parseCsvParam(raw: unknown): string[] {
   ];
 }
 
-// Parse `skinType` query param 
+// Parse `skinType` query param
 export function parseSkinTypesParam(raw: unknown): SkinType[] {
   if (typeof raw !== "string") return [];
   return parseSkinTypes(raw);
 }
-
 
 // Build filters from Express query object.
 // Supports: search, skinType, brands, and category-specific keys from filters.tsx.
@@ -127,20 +129,8 @@ function appendPriceConditions(
   and: WhereOptions[],
   filters: ProductSearchFilters,
 ): void {
-  if (
-    filters.minPrice !== undefined &&
-    Number.isFinite(filters.minPrice) &&
-    filters.minPrice > 0
-  ) {
-    and.push({ price: { [Op.gte]: filters.minPrice } });
-  }
-  if (
-    filters.maxPrice !== undefined &&
-    Number.isFinite(filters.maxPrice) &&
-    filters.maxPrice >= 0
-  ) {
-    and.push({ price: { [Op.lte]: filters.maxPrice } });
-  }
+  const condition = buildProductPriceCondition(filters);
+  if (condition) and.push(sequelize.literal(condition));
 }
 
 function appendTextSearchCondition(
@@ -152,10 +142,7 @@ function appendTextSearchCondition(
 
   const term = `%${query}%`;
   and.push({
-    [Op.or]: [
-      { name: { [Op.iLike]: term } },
-      { brand: { [Op.iLike]: term } },
-    ],
+    [Op.or]: [{ name: { [Op.iLike]: term } }, { brand: { [Op.iLike]: term } }],
   });
 }
 
@@ -179,18 +166,12 @@ function appendBrandConditions(
   });
 }
 
-function labelAtIndexCondition(
-  index: number,
-  values: string[],
-): WhereOptions {
+function labelAtIndexCondition(index: number, values: string[]): WhereOptions {
   const pgIndex = index + 1; // PostgreSQL arrays are 1-indexed
   return {
     [Op.or]: values.map((value) =>
       sequelize.where(
-        sequelize.fn(
-          "LOWER",
-          sequelize.literal(`"labels"[${pgIndex}]`),
-        ),
+        sequelize.fn("LOWER", sequelize.literal(`"labels"[${pgIndex}]`)),
         Op.eq,
         value.toLowerCase(),
       ),
@@ -198,7 +179,7 @@ function labelAtIndexCondition(
   };
 }
 
-// Build Sequelize WHERE for category listing + search/filters. 
+// Build Sequelize WHERE for category listing + search/filters.
 export function buildProductFilterWhere(
   category: ProductCategory,
   filters: ProductSearchFilters,
@@ -252,9 +233,6 @@ export function buildProductSearchWhere(
 
   const term = `%${query}%`;
   return {
-    [Op.or]: [
-      { name: { [Op.iLike]: term } },
-      { brand: { [Op.iLike]: term } },
-    ],
+    [Op.or]: [{ name: { [Op.iLike]: term } }, { brand: { [Op.iLike]: term } }],
   };
 }

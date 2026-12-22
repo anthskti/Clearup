@@ -19,6 +19,7 @@ Frontend gate: `frontend/src/app/admin/layout.tsx` redirects to `/login` or `/` 
 |------|---------|
 | `/admin/dashboard` | Separate user/routine line charts with 7/30/90-day ranges, period comparisons, and lifetime totals |
 | `/admin/content` | Find routines by ID/URL, preview homepage cards, and save the featured selection/order |
+| `/admin/catalog-submissions` | Review custom product suggestions, dismiss/restore, and export tracking ID/brand/name CSV |
 | `/admin/imports` | Product initialization, merchant offer import, and price refresh CSV controls |
 | `/admin/users` | Searchable user directory, account restrictions, and routine links |
 
@@ -32,6 +33,9 @@ Frontend gate: `frontend/src/app/admin/layout.tsx` redirects to `/login` or `/` 
 | `PUT /api/routines/admin/featured` | Atomically save `{ routineIds: number[] }` in display order (max 20, unique IDs) |
 | `POST /api/routines/admin/featured/:id` | Feature a guide |
 | `DELETE /api/routines/admin/featured/:id` | Unfeature |
+| `GET /api/catalog-submissions?status=pending&limit=50&offset=0` | Paginated grouped product review queue with status counts |
+| `POST /api/catalog-submissions/export` | Export selected groups `{ ids }` as tracking ID/brand/name CSV without changing status |
+| `PATCH /api/catalog-submissions/status` | Set selected groups `{ ids, status }` to pending, researching, needs_research, completed, or dismissed |
 | `GET /api/users/admin` | Paginated users with `search`, `role`, `verified`, and account `status` filters and routine counts |
 | `POST /api/users/me/activity` | Record the signed-in account’s app activity; authenticated, mutation header required |
 | `PATCH /api/users/admin/:userId/moderation` | Suspend, permanently ban, or restore a non-admin account; requires a reason for restrictions |
@@ -120,3 +124,15 @@ The dashboard defaults to 30 days and stores its 7/30/90-day selection in `?days
 | Stats types | `frontend/src/types/routine-admin.ts` |
 | Routine admin service methods | `backend/src/services/RoutineService.ts` |
 | User admin route | `backend/src/routes/userRoutes.ts` |
+
+## Catalog review queue
+
+Custom products enter this queue only after a successful routine save. Entries remain independent snapshots: queue actions never update routine items or create/link catalog products. The queue groups submissions by brand and name after trimming, collapsing whitespace, and ignoring case. Different names and variants remain separate. Grouping happens before pagination; counts describe unique products rather than individual requests.
+
+The page defaults to Pending and also exposes Researching, Needs research, Completed, and Dismissed. Remaining work counts the first three statuses. Completion is manual after importing the researched product; scraper runs and imports do not automatically resolve submissions. Dismissal is reversible and retains every submission. New duplicate submissions inherit the existing group status. Legacy mixed-status groups prefer completed, dismissed, needs_research, researching, then pending; a group status action updates all members together.
+
+Selections apply to the current page (50 groups). Download CSV exports one row per selected group as exactly `submission_tracking_id,brand,name`, using the oldest submission's immutable tracking ID. Downloading does not change a status or imply a completed import. Dismissed groups cannot be exported until returned to an active state. Each group's expanded details retain all member tracking IDs, so external research can refer to the exported representative without losing duplicate submissions. Datascraper's manual CSV handoff remains unchanged; there is no automatic return/import matching yet.
+
+Reads accept limit 1–100 and bounded offset, and return grouped rows plus counts for all five statuses. Mutations accept 1–100 positive integer IDs identifying selected groups, require an admin cookie and mutation header, and use the existing routine mutation rate limit. Group actions resolve all normalized matches, including members outside the selected page. CSV cells are quoted and spreadsheet formula prefixes neutralized. The export is a research list for the scraper, not a catalog import file.
+
+Each submission keeps its integer primary key for admin actions and an immutable, unique UUIDv7 `trackingId` for external tracking. It is generated once by the backend, never regenerated on export or status changes. Migration 019 backfills missing tracking IDs; migration 020 maps legacy Exported entries to Researching. Migration 020 rollback refuses to discard Completed or Needs research decisions. The numbered migration is registered automatically by the migrator's filename glob.

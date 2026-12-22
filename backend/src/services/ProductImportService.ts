@@ -1,3 +1,5 @@
+import { merchantRegionMismatch, normalizeAmazonMerchant } from "../lib/merchantRegion";
+import { DEFAULT_REGION, parseOfferRegion, currencyForRegion, type Region } from "../lib/region";
 import { ProductRepository } from "../repositories/ProductRepository";
 import { ProductMerchantRepository } from "../repositories/ProductMerchantRepository";
 import { MerchantRepository } from "../repositories/MerchantRepository";
@@ -38,6 +40,12 @@ export class ProductImportService {
     this.productMerchantRepository = new ProductMerchantRepository();
     this.merchantRepository = new MerchantRepository();
     this.routineProductRepository = new RoutineProductRepository();
+  }
+
+  private parseOfferRegion(row: Record<string, string>): { region: Region } | undefined {
+    const region = row.region?.trim().toUpperCase();
+    const currency = row.currency?.trim().toUpperCase() || undefined;
+    return parseOfferRegion(region, currency);
   }
 
   // POST batch import from datascraper CSV:
@@ -151,7 +159,7 @@ export class ProductImportService {
         const imageUrls = parseImageUrls(row.imageurls);
         const averageRating = Number(row.averagerating || 0);
         const storeUrl = row.url?.trim() || "";
-        const merchantName = parseMerchantName(row.merchant);
+        const merchantName = normalizeAmazonMerchant(parseMerchantName(row.merchant)) ?? "";
 
         processed += 1;
 
@@ -206,6 +214,16 @@ export class ProductImportService {
 
           if (storeUrl && (price > 0 || parsedPrice === -1)) {
             rowStage = "merchant_offer";
+            // The current product scraper exports Canadian prices without market columns.
+            // Keep explicit market values strict; only an omitted pair defaults to CA/CAD. Region-only rows derive currency.
+            const offerRegion = !row.region?.trim() && !row.currency?.trim()
+              ? { region: DEFAULT_REGION }
+              : this.parseOfferRegion(row);
+            const validatedOfferPrice = offerRegion ? parseOfferPrice(row.price, currencyForRegion(offerRegion.region)) : undefined;
+            if (!offerRegion || merchantRegionMismatch(storeUrl, offerRegion.region, row.merchant) || (parsedPrice !== 0 && validatedOfferPrice !== (parsedPrice === -1 ? null : price))) {
+              errors.push({ row: rowNumber, code: "MISSING_OFFER_REGION", message: "Product saved, but its offer has an invalid region/currency pair, a mismatched Amazon domain, or a price currency that does not match the offer.", outcome: "partial_success", stage: "merchant_offer" });
+              continue;
+            }
             const merchant = await this.merchantRepository.findModelByName(merchantName);
             if (!merchant) {
               errors.push({
@@ -217,12 +235,12 @@ export class ProductImportService {
               await this.productMerchantRepository.upsertImportedOffer({
                 productId,
                 merchantId: Number(merchant.getDataValue("id")),
+                ...offerRegion,
                 website: storeUrl,
                 price: parsedPrice === -1 ? null : price,
                 preserveExistingPrice: true,
               });
               rowStage = "price_sync";
-              await this.syncProductPriceFromLowestOffer(productId);
             }
           }
         } catch (error: unknown) {
@@ -246,7 +264,7 @@ export class ProductImportService {
     }
 
     return {
-      ok: failed === 0 && skipped === 0 && warnings === 0,
+      ok: failed === 0 && skipped === 0 && warnings === 0 && partialSuccess === 0,
       importType: "products",
       message: "CSV product import completed",
       totals: {
@@ -276,7 +294,7 @@ export class ProductImportService {
     const invalidHeaders = invalidCsvHeaders(
       document.headers,
       rows.length,
-      ["productid", "brand", "name", "merchant", "website", "price", "status"],
+      ["productid", "brand", "name", "merchant", "website", "price", "status", "region"],
       "offers",
       startedAt,
     );
@@ -311,16 +329,18 @@ export class ProductImportService {
           continue;
         }
 
-        const incomingPrice = parseOfferPrice(row.price);
-        const merchantName = rawMerchantName?.trim().toLowerCase() === "amazon.ca"
-          ? "Amazon"
-          : rawMerchantName;
+        const offerRegion = this.parseOfferRegion(row);
+        const incomingPrice = parseOfferPrice(row.price, offerRegion ? currencyForRegion(offerRegion.region) : undefined);
+        const merchantName = normalizeAmazonMerchant(rawMerchantName);
         const parsedStock = parseOfferStock(row.stock);
         const productId = Number(row.productid);
+        const invalidMerchantRegion = merchantRegionMismatch(row.website, offerRegion?.region, rawMerchantName);
 
         if (
           !productName || !brand || !merchantName || !row.website?.trim() ||
           !Number.isInteger(productId) || productId <= 0 ||
+          !offerRegion ||
+          invalidMerchantRegion ||
           incomingPrice === undefined ||
           (Boolean(row.stock?.trim()) && parsedStock === undefined)
         ) {
@@ -330,6 +350,8 @@ export class ProductImportService {
             !merchantName && "merchant",
             !row.website?.trim() && "website",
             (!Number.isInteger(productId) || productId <= 0) && "productId",
+            !offerRegion && "region (CA or US), with matching currency if supplied",
+            invalidMerchantRegion && "Amazon domain does not match region",
             incomingPrice === undefined && "price (positive amount or -1)",
             (Boolean(row.stock?.trim()) && parsedStock === undefined) && "stock (true/false or 1/0)",
           ].filter(Boolean);
@@ -369,6 +391,7 @@ export class ProductImportService {
           const wasCreated = await this.productMerchantRepository.upsertImportedOffer({
             productId,
             merchantId,
+            ...offerRegion!,
             website: row.website,
             price: incomingPrice,
             stock: parsedStock,
@@ -380,7 +403,6 @@ export class ProductImportService {
             updated += 1;
           }
 
-          await this.syncProductPriceFromLowestOffer(productId);
         } catch (error: unknown) {
           failed += 1;
           errors.push({
@@ -401,7 +423,7 @@ export class ProductImportService {
     }
 
     return {
-      ok: failed === 0 && skipped === 0 && warnings === 0,
+      ok: failed === 0 && skipped === 0 && warnings === 0 && partialSuccess === 0,
       importType: "offers",
       message: "CSV merchant offer import completed",
       totals: {
@@ -432,7 +454,7 @@ export class ProductImportService {
     const invalidHeaders = invalidCsvHeaders(
       document.headers,
       rows.length,
-      ["brand", "name", "price", "merchant", "stock"],
+      ["brand", "name", "price", "merchant", "stock", "region"],
       "prices",
       startedAt,
     );
@@ -456,20 +478,23 @@ export class ProductImportService {
       try {
         const productName = row.name?.trim();
         const brand = row.brand?.trim();
-        const merchantName = row.merchant?.trim().toLowerCase() === "amazon.ca"
-          ? "Amazon"
-          : row.merchant?.trim();
-        const price = parseOfferPrice(row.price);
+        const merchantName = normalizeAmazonMerchant(row.merchant?.trim());
+        const offerRegion = this.parseOfferRegion(row);
+        const price = parseOfferPrice(row.price, offerRegion ? currencyForRegion(offerRegion.region) : undefined);
         const stock = parseOfferStock(row.stock);
+        const invalidMerchantRegion = merchantRegionMismatch(undefined, offerRegion?.region, row.merchant);
 
         if (
           "productid" in row || "status" in row || !productName || !brand ||
-          !merchantName || price === undefined || stock === undefined
+          !merchantName || !offerRegion || price === undefined || stock === undefined ||
+          invalidMerchantRegion
         ) {
           const invalidFields = [
             !productName && "name",
             !brand && "brand",
             !merchantName && "merchant",
+            !offerRegion && "region (CA or US), with matching currency if supplied",
+            invalidMerchantRegion && "Amazon domain does not match region",
             price === undefined && "price (positive amount or -1)",
             stock === undefined && "stock (true/false or 1/0)",
           ].filter(Boolean);
@@ -508,6 +533,7 @@ export class ProductImportService {
           const offerFound = await this.productMerchantRepository.refreshImportedPrice({
             productId,
             merchantId,
+            ...offerRegion!,
             price,
             stock,
           });
@@ -523,7 +549,6 @@ export class ProductImportService {
 
           rowWritten = true;
           updated += 1;
-          await this.syncProductPriceFromLowestOffer(productId);
         } catch (error: unknown) {
           failed += 1;
           errors.push({
@@ -541,10 +566,11 @@ export class ProductImportService {
         partialSuccess += persisted.partialSuccess;
         await onRecord?.({ record: i + 1, received: rows.length, processed, created: 0, updated, skipped, failed, warnings, partialSuccess });
       }
+
     }
 
     return {
-      ok: failed === 0 && skipped === 0 && warnings === 0,
+      ok: failed === 0 && skipped === 0 && warnings === 0 && partialSuccess === 0,
       importType: "prices",
       message: "CSV price refresh completed",
       totals: {
@@ -567,11 +593,4 @@ export class ProductImportService {
     };
   }
 
-  private async syncProductPriceFromLowestOffer(productId: number): Promise<void> {
-    const lowestPrice =
-      await this.productMerchantRepository.getLowestPriceByProductId(productId);
-    if (lowestPrice != null) {
-      await this.productRepository.updatePrice(productId, lowestPrice);
-    }
-  }
 }

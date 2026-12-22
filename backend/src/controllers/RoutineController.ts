@@ -1,3 +1,4 @@
+import { parseRegionQuery, REGION_QUERY_ERROR } from "../lib/region";
 import { Request, Response } from "express";
 import { RoutineService } from "../services/RoutineService";
 import PAGINATION from "../config/pagination";
@@ -116,7 +117,9 @@ export class RoutineController {
   // GET /api/routines/admin/featured
   async getFeaturedRoutines(req: Request, res: Response): Promise<void> {
     try {
-      const featuredRoutines = await this.routineService.getFeaturedRoutines();
+      const region = parseRegionQuery(req.query.region);
+      if (region === undefined) { res.status(400).json({ error: REGION_QUERY_ERROR }); return; }
+      const featuredRoutines = await this.routineService.getFeaturedRoutines(region);
       res.json(featuredRoutines);
     } catch (error: unknown) {
       handleInternalError(res, "RoutineController.getFeaturedRoutines", error);
@@ -131,7 +134,9 @@ export class RoutineController {
       return;
     }
     try {
-      const candidate = await this.routineService.getFeaturedCandidate(routineId);
+      const region = parseRegionQuery(req.query.region);
+      if (region === undefined) { res.status(400).json({ error: REGION_QUERY_ERROR }); return; }
+      const candidate = await this.routineService.getFeaturedCandidate(routineId, region);
       if (!candidate) {
         res.status(404).json({ error: "Routine not found" });
         return;
@@ -174,7 +179,9 @@ export class RoutineController {
   // GET /api/routines/featured (public — landing page)
   async getPublicFeaturedRoutines(req: Request, res: Response): Promise<void> {
     try {
-      const featuredRoutines = await this.routineService.getFeaturedRoutines();
+      const region = parseRegionQuery(req.query.region);
+      if (region === undefined) { res.status(400).json({ error: REGION_QUERY_ERROR }); return; }
+      const featuredRoutines = await this.routineService.getFeaturedRoutines(region);
       res.json(featuredRoutines);
     } catch (error: unknown) {
       handleInternalError(
@@ -219,6 +226,8 @@ export class RoutineController {
       const tags = sanitizeSkinTypeTags(tagPieces);
 
       const maxRaw = req.query.maxPrice;
+      const region = parseRegionQuery(req.query.region);
+      if (region === undefined) { res.status(400).json({ error: REGION_QUERY_ERROR }); return; }
       let maxPrice: number | undefined;
       if (maxRaw !== undefined && String(maxRaw).trim() !== "") {
         const n = parseFloat(String(maxRaw));
@@ -242,6 +251,7 @@ export class RoutineController {
         tags,
         minPrice,
         maxPrice,
+        region,
       });
       res.json(result);
     } catch (error: unknown) {
@@ -795,9 +805,7 @@ export class RoutineController {
             : undefined,
         userId,
         skinTypeTags: body.skinTypeTags,
-        items: Array.isArray(body.items)
-          ? (body.items as AddRoutineProductInput[])
-          : [],
+        items: body.items,
       });
       res.status(201).json(routine);
     } catch (error: unknown) {

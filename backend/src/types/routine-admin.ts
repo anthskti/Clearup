@@ -40,6 +40,8 @@ export type FeaturedRoutineView = {
   /** First images from up to 4 routine products (URLs only; browser loads from origin CDN). */
   previewImageUrls: string[];
   estimatedTotalPrice: number;
+  pricedProducts: number;
+  missingPriceCount: number;
 };
 
 export type FeaturedRoutineCandidate = {
@@ -49,6 +51,8 @@ export type FeaturedRoutineCandidate = {
   skinTypeTags: SkinType[];
   previewImageUrls: string[];
   estimatedTotalPrice: number;
+  pricedProducts: number;
+  missingPriceCount: number;
 };
 
 export type RoutineDailyCountRow = {

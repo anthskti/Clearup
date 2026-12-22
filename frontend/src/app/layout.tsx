@@ -1,3 +1,5 @@
+import { RegionProvider } from "@/components/RegionProvider";
+import { getRequestRegion } from "@/lib/region.server";
 import type { Metadata } from "next";
 import { Red_Hat_Display, Edu_QLD_Beginner } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
@@ -22,21 +24,25 @@ export const metadata: Metadata = {
   description: "Your Skincare Organizer.",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const region = await getRequestRegion();
+
   return (
     <html
       lang="en"
       className={`h-full ${redHat.variable} ${eduQldBeginner.variable}`}
     >
       <body className="min-full antialiased">
-        <UserActivityTracker />
-        <main className="flex flex-col min-h-screen bg-[#F8F8F8]">
-          <div className="flex flex-col flex-1 text-black">{children}</div>
-        </main>
+        <RegionProvider region={region}>
+          <UserActivityTracker />
+          <main className="flex flex-col min-h-screen bg-[#F8F8F8]">
+            <div className="flex flex-col flex-1 text-black">{children}</div>
+          </main>
+        </RegionProvider>
         <Analytics />
         <SpeedInsights />
       </body>

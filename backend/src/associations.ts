@@ -2,6 +2,7 @@ import sequelize from "./db";
 import Routine from "./models/Routine";
 import Product from "./models/Product";
 import RoutineProduct from "./models/RoutineProduct";
+import CatalogSubmission from "./models/CatalogSubmission";
 import Merchant from "./models/Merchant";
 import ProductMerchant from "./models/ProductMerchant";
 
@@ -61,16 +62,28 @@ const defineAssociations = () => {
 
   RoutineProduct.belongsTo(Routine, { foreignKey: "routineId" });
   RoutineProduct.belongsTo(Product, { foreignKey: "productId", as: "product" });
+  RoutineProduct.hasOne(CatalogSubmission, {
+    foreignKey: { name: "sourceRoutineProductId", allowNull: true },
+    as: "catalogSubmission",
+    onDelete: "SET NULL",
+    onUpdate: "CASCADE",
+  });
+  CatalogSubmission.belongsTo(RoutineProduct, {
+    foreignKey: { name: "sourceRoutineProductId", allowNull: true },
+    as: "sourceRoutineProduct",
+    onDelete: "SET NULL",
+    onUpdate: "CASCADE",
+  });
 
   Merchant.belongsToMany(Product, {
-    through: ProductMerchant,
+    through: { model: ProductMerchant, unique: false },
     foreignKey: "merchantId",
     otherKey: "productId",
     as: "products",
   });
 
   Product.belongsToMany(Merchant, {
-    through: ProductMerchant,
+    through: { model: ProductMerchant, unique: false },
     foreignKey: "productId",
     otherKey: "merchantId",
     as: "merchants",

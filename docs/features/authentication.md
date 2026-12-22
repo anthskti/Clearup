@@ -1,17 +1,17 @@
 # Authentication & sessions
 
-ClearUp uses [Better Auth](https://www.better-auth.com) on the API with cookie-based sessions. The Next.js app does not implement its own auth server; it calls the API via `authClient` and server-side `fetch` with forwarded cookies.
+Clearup uses [Better Auth](https://www.better-auth.com) on the API with cookie-based sessions. The Next.js app does not implement its own auth server; it calls the API via `authClient` and server-side `fetch` with forwarded cookies.
 
 ## Components
 
-| Piece | Location | Role |
-|-------|----------|------|
-| Auth config | `backend/src/config/auth.ts` | Providers, email hooks, DB pool, plugins |
-| Auth routes | `backend/src/index.ts` | `toNodeHandler(auth)` on `/api/auth/*` |
-| Session guard | `backend/src/middleware/requireAuth.ts` | `requireAuth`, `requireAdmin` |
-| Client | `frontend/src/lib/auth-client.ts` | `createAuthClient({ baseURL })` |
-| Server session | `frontend/src/lib/auth.ts` | `getSession`, `getEffectiveUser` |
-| Models | `User`, `Session`, `Account`, `Verification` | Same Postgres as app data |
+| Piece          | Location                                     | Role                                     |
+| -------------- | -------------------------------------------- | ---------------------------------------- |
+| Auth config    | `backend/src/config/auth.ts`                 | Providers, email hooks, DB pool, plugins |
+| Auth routes    | `backend/src/index.ts`                       | `toNodeHandler(auth)` on `/api/auth/*`   |
+| Session guard  | `backend/src/middleware/requireAuth.ts`      | `requireAuth`, `requireAdmin`            |
+| Client         | `frontend/src/lib/auth-client.ts`            | `createAuthClient({ baseURL })`          |
+| Server session | `frontend/src/lib/auth.ts`                   | `getSession`, `getEffectiveUser`         |
+| Models         | `User`, `Session`, `Account`, `Verification` | Same Postgres as app data                |
 
 ## Sign-in methods
 

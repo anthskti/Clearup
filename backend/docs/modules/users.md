@@ -8,7 +8,7 @@ Better Auth owns sign-in and session creation. The application has `UserControll
 
 Better Auth and Sequelize share one database. Core tables exposed as Sequelize models:
 
-- User (`User.ts`): Core basis for ClearUp users. Stores standard informations with verification.
+- User (`User.ts`): Core basis for Clearup users. Stores standard informations with verification.
 - Accounts (`Account.ts`): Handles the identity provider details for Better Auth.
 - Sessions (`Session.ts`): Manages active user sessions, tracks IP address and session keys; this allows users to stay logged in.
 - Verification.ts (`Verification.ts`): Supports email verification system, storing secure and temporary tokens required to validate a newly registered email address.

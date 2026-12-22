@@ -28,6 +28,8 @@ export default function GuidesGrid({ items, filtered = false }: { items: GuideRo
           skinTypeTags={routine.skinTypeTags}
           previewImageUrls={routine.previewImageUrls}
           estimatedTotalPrice={routine.estimatedTotalPrice}
+          missingPriceCount={routine.missingPriceCount}
+          pricedProducts={routine.pricedProducts}
         />
       ))}
     </div>

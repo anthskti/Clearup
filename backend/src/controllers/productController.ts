@@ -1,3 +1,5 @@
+import { MerchantRegionMismatchError } from "../lib/merchantRegion";
+import { parseRegionQuery, REGION_QUERY_ERROR, parseOfferRegion } from "../lib/region";
 import { Request, Response } from "express";
 import { ProductService } from "../services/ProductService";
 import { MAX_PRODUCT_PAGE_SIZE, parseProductPagination } from "../lib/productPagination";
@@ -46,9 +48,12 @@ export class ProductController {
       }
       const { limit, offset } = pagination;
       const searchQuery = req.query.search as string | undefined;
+      const region = parseRegionQuery(req.query.region);
+      if (region === undefined) { res.status(400).json({ error: REGION_QUERY_ERROR }); return; }
       const listFilters = parseProductListQuery(
         req.query as Record<string, unknown>,
       );
+      listFilters.region = region;
 
       if (searchQuery || hasProductListFilters(listFilters)) {
         const merged = { ...listFilters, query: searchQuery?.trim() || listFilters.query };
@@ -84,11 +89,14 @@ export class ProductController {
       const { limit, offset } = pagination;
       const category = req.params.category as ProductCategory;
       const searchQuery = req.query.search as string | undefined;
+      const region = parseRegionQuery(req.query.region);
+      if (region === undefined) { res.status(400).json({ error: REGION_QUERY_ERROR }); return; }
 
       const listFilters = parseProductListQuery(
         req.query as Record<string, unknown>,
         category,
       );
+      listFilters.region = region;
 
       let result;
       if (searchQuery || hasProductListFilters(listFilters)) {
@@ -187,6 +195,8 @@ export class ProductController {
   // GET /api/products/merchants/batch?ids=1,2,3
   async getMerchantsBatch(req: Request, res: Response): Promise<void> {
     try {
+      const region = parseRegionQuery(req.query.region);
+      if (region === undefined) { res.status(400).json({ error: REGION_QUERY_ERROR }); return; }
       const raw = req.query.ids;
       if (raw === undefined || raw === "") {
         res.json({});
@@ -208,7 +218,7 @@ export class ProductController {
       }
       const ids = [...new Set(values.map(Number))];
       const grouped =
-        await this.productService.getMerchantsGroupedByProductId(ids);
+        await this.productService.getMerchantsGroupedByProductId(ids, region);
       res.json(grouped);
     } catch (error: unknown) {
       handleInternalError(res, "ProductController.getMerchantsBatch", error);
@@ -219,7 +229,9 @@ export class ProductController {
   async getMerchantsById(req: Request, res: Response): Promise<void> {
     try {
       const productId = parseInt(req.params.id as string);
-      const pm = await this.productService.getMerchantsByProductId(productId);
+      const region = parseRegionQuery(req.query.region);
+      if (region === undefined) { res.status(400).json({ error: REGION_QUERY_ERROR }); return; }
+      const pm = await this.productService.getMerchantsByProductId(productId, region);
       res.json(pm);
     } catch (error: unknown) {
       handleInternalError(res, "ProductController.getMerchantsById", error);
@@ -228,14 +240,25 @@ export class ProductController {
   // POST /api/id/:id/merchants
   async addMerchantByProductId(req: Request, res: Response): Promise<void> {
     try {
+      const offerRegion = parseOfferRegion(req.body?.region);
+      if (!offerRegion) { res.status(400).json({ error: "A valid region is required" }); return; }
       const productId = parseInt(req.params.id as string);
       const pm = await this.productService.addMerchantByProductId(
         productId,
-        req.body,
+        {
+          merchantId: req.body.merchantId,
+          website: req.body.website,
+          price: req.body.price,
+          stock: req.body.stock,
+          shipping: req.body.shipping,
+          region: offerRegion.region,
+        },
       );
 
       res.status(201).json(pm);
     } catch (error: unknown) {
+      if (error instanceof MerchantRegionMismatchError) { res.status(400).json({ error: error.message }); return; }
+      if (error instanceof Error && /regional offer|already exists/i.test(error.message)) { res.status(409).json({ error: error.message }); return; }
       handleInternalError(
         res,
         "ProductController.addMerchantByProductId",
@@ -247,10 +270,18 @@ export class ProductController {
   // PUT /api/product-merchant/:id
   async updateProductMerchant(req: Request, res: Response): Promise<void> {
     try {
+      const offerRegion = parseOfferRegion(req.body?.region);
+      if (!offerRegion) { res.status(400).json({ error: "A valid region is required" }); return; }
       const productMerchantId = parseInt(req.params.id as string);
       const pm = await this.productService.updateProductMerchant(
         productMerchantId,
-        req.body,
+        {
+          website: req.body.website,
+          price: req.body.price,
+          stock: req.body.stock,
+          shipping: req.body.shipping,
+          region: offerRegion.region,
+        },
       );
       if (!pm) {
         res.status(404).json({ error: "Product not found" });
@@ -259,6 +290,14 @@ export class ProductController {
 
       res.json(pm);
     } catch (error: unknown) {
+      if (error instanceof MerchantRegionMismatchError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      if (error instanceof Error && /regional offer|region is not supported|already exists/i.test(error.message)) {
+        res.status(409).json({ error: error.message });
+        return;
+      }
       handleInternalError(
         res,
         "ProductController.updateProductMerchant",

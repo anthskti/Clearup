@@ -14,6 +14,7 @@ import {
 import { parsePageParam } from "@/lib/pagination";
 import type { CatalogError, Product } from "@/types/product";
 import { redirect } from "next/navigation";
+import { getRequestRegion } from "@/lib/region.server";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +41,7 @@ export default async function ProductListPage({
   );
   const initialSearch = flatParams.search ?? "";
   const page = parsePageParam(rawParams.page, PRODUCT_CATALOG_PAGE_SIZE);
+  const region = await getRequestRegion();
   const resultParams = productListFiltersToSearchParams(initialFilters, initialSearch);
   if (page > 1) resultParams.set("page", String(page));
   const resultQuery = resultParams.toString();
@@ -57,6 +59,7 @@ export default async function ProductListPage({
       {
         search: initialSearch || undefined,
         filters: initialFilters,
+        region,
       },
     );
   } catch (error) {
@@ -79,7 +82,7 @@ export default async function ProductListPage({
     redirect(`/products/category/${slug}${resultParams.size ? `?${resultParams}` : ""}`);
   }
 
-  const listKey = slug;
+  const listKey = `${slug}-${region}`;
 
   return (
     <ProductListClient

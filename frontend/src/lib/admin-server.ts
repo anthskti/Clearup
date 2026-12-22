@@ -4,6 +4,7 @@ import { mutationHeaders } from "@/lib/mutationHeaders";
 import type { RoutineWithProducts, FeaturedRoutine } from "@/types/routine";
 import type { AdminDashboardStats } from "@/types/routine-admin";
 import type { AdminUsersPagePayload, AdminUsersQuery } from "@/types/admin";
+import { getRequestRegion } from "@/lib/region.server";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5050";
 
@@ -51,7 +52,8 @@ export async function getAdminDashboardStatsServer(
 }
 
 export async function getFeaturedRoutinesServer(): Promise<FeaturedRoutine[]> {
-  const res = await fetchWithCookies("/api/routines/admin/featured");
+  const region = await getRequestRegion();
+  const res = await fetchWithCookies(`/api/routines/admin/featured?region=${region}`);
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error(

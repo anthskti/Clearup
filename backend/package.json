@@ -1,11 +1,12 @@
 {
   "name": "backend",
   "version": "1.0.0",
-  "description": "ClearUp API",
+  "description": "Clearup API",
   "license": "ISC",
   "main": "dist/index.js",
   "packageManager": "bun@1.2.0",
   "scripts": {
+    "test": "bun test tests",
     "dev": "bun --watch src/index.ts",
     "dev:pretty": "NODE_ENV=development bun --watch src/index.ts | pino-pretty",
     "build": "tsc",

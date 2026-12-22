@@ -3,7 +3,7 @@
 export const CLEARUP_MUTATION_HEADER = "x-clearup-client";
 export const CLEARUP_MUTATION_HEADER_VALUE = "1";
 
-export const MAX_USER_NOTE_LENGTH = 4096;
+export const MAX_USER_NOTE_LENGTH = 200;
 export const MAX_ROUTINE_NAME_LENGTH = 200;
 export const MAX_ROUTINE_DESCRIPTION_LENGTH = 8000;
 

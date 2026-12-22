@@ -1,11 +1,10 @@
 // Test SES email sending
 // Check Env for test domain email + recepient email
 
-
 import path from "path";
 import dotenv from "dotenv";
 
-// Load backend/.env 
+// Load backend/.env
 const envPath = path.resolve(__dirname, "../.env");
 const loaded = dotenv.config({ path: envPath });
 if (loaded.error) {
@@ -40,7 +39,7 @@ async function main() {
 
   await sendSesEmail({
     to,
-    subject: "[ClearUp] SES test",
+    subject: "[Clearup] SES test",
     text: "If you received this, AWS SES + IAM + verified identities are working.",
     html: "<p>If you received this, <strong>AWS SES</strong> is working.</p>",
   });

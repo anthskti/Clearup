@@ -1,3 +1,4 @@
+import { getRequestRegion } from "@/lib/region.server";
 import React from "react";
 import { notFound } from "next/navigation";
 import { Product } from "@/types/product";
@@ -54,7 +55,8 @@ export default async function ProductListPage({ params }: ProductProps) {
     notFound();
   }
 
-  const merchantList = await getMerchantsByProductId(String(productId));
+  const region = await getRequestRegion();
+  const merchantList = await getMerchantsByProductId(String(productId), region);
 
   return <ProductClient product={product} merchantList={merchantList} />;
 }

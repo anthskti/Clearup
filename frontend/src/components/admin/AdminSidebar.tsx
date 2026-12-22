@@ -14,6 +14,7 @@ export const adminNavItems = [
   { name: "Dashboard", href: "/admin/dashboard", icon: LayoutDashboard },
   { name: "Users", href: "/admin/users", icon: Users },
   { name: "Featured routines", href: "/admin/content", icon: FileText },
+  { name: "Catalog review", href: "/admin/catalog-submissions", icon: FileText },
   { name: "Imports", href: "/admin/imports", icon: Database },
 ];
 

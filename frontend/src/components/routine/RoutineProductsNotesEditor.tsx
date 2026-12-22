@@ -1,13 +1,16 @@
 "use client";
 
+import { savedRoutineItemKey, savedRoutineItemDetails } from "@/lib/savedRoutineItem";
+
 import { useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { hydrateRoutineProductNotesFromApi } from "@/lib/buildRoutineSaveItems";
 import { effectiveRoutineProductCategory } from "@/lib/routineProductCategory";
+import { hasOverLimitRoutineNote, ROUTINE_NOTE_LIMIT_ERROR } from "@/lib/routineNoteLength";
 import { saveRoutineNotes } from "@/lib/routines";
-import type { RoutineNoteDisplay } from "@/types/builder";
+import type { BuilderItemId, RoutineNoteDisplay } from "@/types/builder";
 import type { ProductCategory } from "@/types/product";
 import type {
   RoutineNoteUpdate,
@@ -47,7 +50,7 @@ function normalizeNoteStepOrder(notes: RoutineNoteDisplay[]): RoutineNoteDisplay
   return reindexTimeBlock(reindexTimeBlock(notes, "AM"), "PM");
 }
 
-function noteStateKey(productId: number, timeOfDay: TimeOfDay): string {
+function noteStateKey(productId: BuilderItemId, timeOfDay: TimeOfDay): string {
   return `${productId}-${timeOfDay}`;
 }
 
@@ -60,11 +63,9 @@ function buildNoteUpdates(
     notesByKey.set(noteStateKey(n.productId, n.timeOfDay), n);
   }
 
-  const junctionByProductId = new Map<number, RoutineProductWithDetails>();
+  const junctionByProductId = new Map<BuilderItemId, RoutineProductWithDetails>();
   for (const rp of initialProducts) {
-    if (!junctionByProductId.has(rp.productId)) {
-      junctionByProductId.set(rp.productId, rp);
-    }
+    junctionByProductId.set(savedRoutineItemKey(rp), rp);
   }
 
   const updates: RoutineNoteUpdate[] = [];
@@ -74,17 +75,17 @@ function buildNoteUpdates(
     const amRow = notesByKey.get(noteStateKey(productId, "AM"));
     const pmRow = notesByKey.get(noteStateKey(productId, "PM"));
 
-    const nextAm = amRow ? amRow.userNote.trim() || null : null;
-    const nextPm = pmRow ? pmRow.userNote.trim() || null : null;
+    const nextAm = amRow ? amRow.userNote || null : junction.amStepOrder === null ? junction.amNote : null;
+    const nextPm = pmRow ? pmRow.userNote || null : junction.pmStepOrder === null ? junction.pmNote : null;
     const nextAmStep = amRow?.stepOrder ?? null;
     const nextPmStep = pmRow?.stepOrder ?? null;
 
-    const prevAm = junction.amNote?.trim() || null;
-    const prevPm = junction.pmNote?.trim() || null;
+    const prevAm = junction.amNote || null;
+    const prevPm = junction.pmNote || null;
     const prevAmStep = junction.amStepOrder;
     const prevPmStep = junction.pmStepOrder;
 
-    const patch: RoutineNoteUpdate = { productId };
+    const patch: RoutineNoteUpdate = { routineProductId: junction.id };
     let changed = false;
 
     if (nextAm !== prevAm) {
@@ -135,14 +136,14 @@ export default function RoutineUsageNotesEditor({
 
   const productInfoById = useMemo(() => {
     const map = new Map<
-      number,
+      BuilderItemId,
       { name: string; brand: string; category: ProductCategory }
     >();
     for (const rp of initialProducts) {
-      if (!rp.product || map.has(rp.productId)) continue;
-      map.set(rp.productId, {
-        name: rp.product.name,
-        brand: rp.product.brand,
+      const details = savedRoutineItemDetails(rp);
+      map.set(savedRoutineItemKey(rp), {
+        name: details.name,
+        brand: details.brand,
         category: effectiveRoutineProductCategory(rp),
       });
     }
@@ -194,7 +195,7 @@ export default function RoutineUsageNotesEditor({
 
   const addNote = useCallback(
     (
-      productId: number,
+      productId: BuilderItemId,
       category: ProductCategory,
       timeOfDay: TimeOfDay,
       userNote: string,
@@ -232,7 +233,7 @@ export default function RoutineUsageNotesEditor({
   );
 
   const updateNote = useCallback(
-    (productId: number, timeOfDay: TimeOfDay, next: string) => {
+    (productId: BuilderItemId, timeOfDay: TimeOfDay, next: string) => {
       setNotes((prev) =>
         prev.map((n) =>
           n.productId === productId && n.timeOfDay === timeOfDay
@@ -244,7 +245,7 @@ export default function RoutineUsageNotesEditor({
     [],
   );
 
-  const removeNote = useCallback((productId: number, timeOfDay: TimeOfDay) => {
+  const removeNote = useCallback((productId: BuilderItemId, timeOfDay: TimeOfDay) => {
     setNotes((prev) => {
       const filtered = prev.filter(
         (n) => !(n.productId === productId && n.timeOfDay === timeOfDay),
@@ -260,6 +261,10 @@ export default function RoutineUsageNotesEditor({
     try {
       const updates = buildNoteUpdates(notes, initialProducts);
       if (updates.length === 0) return;
+      if (updates.some(hasOverLimitRoutineNote)) {
+        setError(ROUTINE_NOTE_LIMIT_ERROR);
+        return;
+      }
       await saveRoutineNotes(routineId, updates);
       router.refresh();
       onSaved?.();

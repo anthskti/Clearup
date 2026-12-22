@@ -1,9 +1,10 @@
+import { BUILDER_DRAFT_KEYS } from "@/lib/copyRoutineToBuilder";
 import { useState, useSyncExternalStore } from "react";
 import type { SkinType } from "@/types/product";
 import { ROUTINE_SKIN_TYPE_OPTIONS } from "@/lib/routineSkinTypeTags";
 import { useBuilderDraftPersistence } from "@/hooks/useBuilderDraftPersistence";
 
-const STORAGE_KEY = "builder-skin-type-tags";
+const STORAGE_KEY = BUILDER_DRAFT_KEYS.tags;
 const emptySubscribe = () => () => {};
 const serialize = (tags: SkinType[]) => tags.length ? JSON.stringify(tags) : null;
 

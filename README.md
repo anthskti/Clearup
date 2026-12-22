@@ -2,11 +2,9 @@
 
 Website Link: [clearup.skin](https://www.clearup.skin)!
 
-
 ![ClearupHomePage](frontend/public/assets/clearuphomepage.webp)
 
-
-Clearup is a skincare organizer platform. Users can browse skincare product catalogs, compare seller prices, build step by step routines in a visual builder, and share them to the their friends and family. 
+Clearup is a skincare organizer platform. Users can browse skincare product catalogs, compare seller prices, build step by step routines in a visual builder, and share them to the their friends and family.
 
 ## What Clearup Does
 
@@ -16,14 +14,13 @@ A service Clearup provides is an builder for your routine, where you can create 
 
 Once you save your routine, you have a link carry that information (if you're logged in, I would do logged out too but I'm still a local developer). This will automatically go into the community routine tab where anyone can see and learn from what you use (or what you want to use).
 
-
 # Developer Focused Information
 
 ## Repository layout
 
 ```
-ClearUp/
-├── frontend/                   # Next.js app 
+Clearup/
+├── frontend/                   # Next.js app
 ├── backend/                    # Express API
 │   ├── docker-compose.yml      # Local Postgres only
 │   ├── docs/modules/           # backend module notes (for legacy)
@@ -33,15 +30,15 @@ ClearUp/
 
 ## Architecture
 
-ClearUp is a **split-stack monorepo**: a Next.js frontend talks to a standalone Express API over HTTP. Both run on **Bun**. PostgreSQL is the single source of truth for products, routines, merchants, and auth.
+Clearup is a **split-stack monorepo**: a Next.js frontend talks to a standalone Express API over HTTP. Both run on **Bun**. PostgreSQL is the single source of truth for products, routines, merchants, and auth.
 
-| Layer | Stack | Hosting |
-| ----- | ----- | ------- |
-| **Frontend** | Next.js 16, React 19, TypeScript, Tailwind CSS v4 | Prod: [Vercel](https://vercel.com), Staging: Vercel Preview, Dev: `http://localhost:3000` |
-| **Backend** | Express 5, TypeScript, Sequelize 6 | Prod: AWS EC2 t3.micro (Ubuntu, Caddy), Staging: Render, Dev: `http://localhost:5050` |
-| **Database** | PostgreSQL via Sequelize + Umzug migrations | Prod: Supabase pooler, Staging: Supabase pooler, Dev: Docker Postgres |
-| **Auth** | [Better Auth](https://www.better-auth.com) (sessions + Google OAuth) | Runs on the API; frontend is a cookie-aware client |
-| **Email** | AWS SES v2 | Verification, password reset; SNS webhook for bounces/complaints |
+| Layer        | Stack                                                                | Hosting                                                                                   |
+| ------------ | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| **Frontend** | Next.js 16, React 19, TypeScript, Tailwind CSS v4                    | Prod: [Vercel](https://vercel.com), Staging: Vercel Preview, Dev: `http://localhost:3000` |
+| **Backend**  | Express 5, TypeScript, Sequelize 6                                   | Prod: AWS EC2 t3.micro (Ubuntu, Caddy), Staging: Render, Dev: `http://localhost:5050`     |
+| **Database** | PostgreSQL via Sequelize + Umzug migrations                          | Prod: Supabase pooler, Staging: Supabase pooler, Dev: Docker Postgres                     |
+| **Auth**     | [Better Auth](https://www.better-auth.com) (sessions + Google OAuth) | Runs on the API; frontend is a cookie-aware client                                        |
+| **Email**    | AWS SES v2                                                           | Verification, password reset; SNS webhook for bounces/complaints                          |
 
 **Key dependencies**
 
@@ -51,7 +48,7 @@ ClearUp is a **split-stack monorepo**: a Next.js frontend talks to a standalone 
 **How the pieces connect**
 
 1. The frontend calls `NEXT_PUBLIC_API_URL` with `credentials: "include"` so Better Auth session cookies flow cross-origin (CORS + trusted origins must align).
-2. Catalog reads use Next.js Data Cache (`revalidate` tiers in `src/lib/products.ts`); mutations use `cache: "no-store"` and a custom `x-clearup-client: 1` header for CSRF mitigation on routine writes.
+2. Catalog reads use Next.js Data Cache (`revalidate` tiers in `src/lib/products.ts`); mutations use `cache: "no-store"` and a custom `x-clearup-client: 1` header for CSRF mitigation on product and routine writes.
 3. On API boot: `sequelize.authenticate` → model associations → `sequelize.sync()` → Umzug migrations.
 4. Auth is **application-level** (`requireAuth`, `requireAdmin`, ownership checks), not just Postgres RLS.
 
@@ -86,6 +83,7 @@ flowchart
 Regarding design: this frontend is generally inspired by [PCPartPicker](https://pcpartpicker.com/) and various skincare websites. Since I am the sole developer, I decided to keep this application strict to its few services, but do them very well.
 
 Shoutout to:
+
 - Nich Wilson for UI, marketing, and admin management
 - My mom and sister, and Kelly Marks for UI/UX testing
 - Stella Ngo for logo design
@@ -114,13 +112,13 @@ frontend/src/
 
 ### State & data fetching
 
-| Concern | Approach |
-| ------- | -------- |
-| Auth session | `better-auth/react` via `authClient.useSession()` |
-| Admin role | `useEffectiveRole` → `GET /api/auth/me` |
-| Builder draft | `localStorage` (`builder-routine`) via `useBuilderRoutine` |
-| Server cache | `fetch` with `revalidate` tiers in `lib/products.ts` / `lib/routines.ts` |
-| Cross-tab sign-out | `BroadcastChannel` in `useCrossTabSignOut` |
+| Concern            | Approach                                                                 |
+| ------------------ | ------------------------------------------------------------------------ |
+| Auth session       | `better-auth/react` via `authClient.useSession()`                        |
+| Admin role         | `useEffectiveRole` → `GET /api/auth/me`                                  |
+| Builder draft      | `localStorage` (`builder-routine`) via `useBuilderRoutine`               |
+| Server cache       | `fetch` with `revalidate` tiers in `lib/products.ts` / `lib/routines.ts` |
+| Cross-tab sign-out | `BroadcastChannel` in `useCrossTabSignOut`                               |
 
 Hooks + Better Auth + Next.js cache only.
 
@@ -130,22 +128,20 @@ Hooks + Better Auth + Next.js cache only.
 
 **Product data caching** in `src/lib/products.ts`:
 
-| Constant | TTL | Use |
-| -------- | --- | --- |
-| `CATALOG_REVALIDATE_SEC` | 1h | Category grids + PDP product body |
-| `PRODUCT_MERCHANTS_REVALIDATE_SEC` | 30m | Per-product merchant offers on PDP |
-| Batched offer requests | None (`no-store`) | Fresh merchant offers on routine pages |
+| Constant                           | TTL               | Use                                    |
+| ---------------------------------- | ----------------- | -------------------------------------- |
+| `CATALOG_REVALIDATE_SEC`           | 1h                | Category grids + PDP product body      |
+| `PRODUCT_MERCHANTS_REVALIDATE_SEC` | 30m               | Per-product merchant offers on PDP     |
+| Batched offer requests             | None (`no-store`) | Fresh merchant offers on routine pages |
 
 Mutations always use `cache: "no-store"` and `mutationHeaders()` (`x-clearup-client: 1`).
 
 **Progress saver**: The builder stores a slim JSON snapshot in `localStorage` so grid slots and notes survive navigation before save.
 
-**Images**: Product images are not hosted natively; they load from retailer CDNs (YesStyle, Sephora, etc.) via `next/image` `remotePatterns`. `next/image` optimization applies to those remotes. I do want to implement an 
+**Images**: Product images are not hosted natively; they load from retailer CDNs (YesStyle, Sephora, etc.) via `next/image` `remotePatterns`. `next/image` optimization applies to those remotes. I do want to implement an
 profile picture + image comments for routines in the future.
 
 **Styling** — Tailwind CSS, shadcn/ui primitives (`components/ui/`), Inter + Geist fonts, `framer-motion` for scroll reveals and auth-page motion. I want to formalize all the CSS variables that I use though (will refractor!).
-
-
 
 ## Backend
 
@@ -185,11 +181,11 @@ backend/src/
 
 ### Models
 
-| Domain | Models |
-| ------ | ------ |
-| Auth (Better Auth) | `User`, `Session`, `Account`, `Verification` |
-| Catalog | `Product`, `Merchant`, `ProductMerchant` |
-| Routines | `Routine`, `RoutineProduct`, `FeaturedRoutine` |
+| Domain             | Models                                         |
+| ------------------ | ---------------------------------------------- |
+| Auth (Better Auth) | `User`, `Session`, `Account`, `Verification`   |
+| Catalog            | `Product`, `Merchant`, `ProductMerchant`       |
+| Routines           | `Routine`, `RoutineProduct`, `FeaturedRoutine` |
 
 Schema evolves via **Umzug migrations** (stored in `sequelize_meta`); `sequelize.sync()` on boot creates missing tables non-destructively.
 
@@ -198,12 +194,11 @@ Schema evolves via **Umzug migrations** (stored in `sequelize_meta`); `sequelize
 - **Better Auth** on Express handles sign-up, sign-in, Google OAuth, and sessions. The frontend never holds a JWT, it forwards cookies.
 - **`requireAuth`** resolves the session, hydrates the user from DB if needed, and promotes `ADMIN_EMAILS` whitelist entries to `role: "admin"`.
 - **`requireAdmin`** gates admin routes and CSV imports.
-- **`requireMutationHeader`** on routine POST/PUT/PATCH/DELETE, blocks cross-origin form CSRF.
+- **`requireMutationHeader`** on product and routine POST/PUT/PATCH/DELETE, blocks cross-origin form CSRF.
 - **Rate limits:** app policies are centralized in `backend/src/config/rateLimitPolicies.ts`. Catalog, session, login, recovery, and other auth actions have separate IP token buckets; remaining routes use the global 300/15 min cap, with fixed creation and routine mutation limits. Better Auth also applies its own production limits. See [configuration and limitations](docs/backend-architecture.md#5-rate-limiting-summary).
 - **Email:** SES for verification and password reset; `/api/webhooks/aws-ses` (SNS) updates `user.emailStatus` on bounces/complaints.
 
 **OAuth note:** redirect URIs must point at the **API host** (e.g. `http://localhost:5050/api/auth/callback/google`), not the Next.js port. When frontend and API are on different origins in production, set `BETTER_AUTH_CROSS_SITE_COOKIES=1`.
-
 
 ## Local Start
 
@@ -238,8 +233,8 @@ Create `frontend/.env` using `frontend/.env.example`:
 
 ```bash
 cd frontend
-bun install  
-bun  dev  
+bun install
+bun  dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000).
@@ -263,30 +258,31 @@ Rate limits: classified catalog and auth requests use dedicated IP token buckets
 
 ## Frontend routes (high level)
 
-| Path                        | Description                                    |
-| --------------------------- | ---------------------------------------------- |
-| `/`                         | Landing: hero, featured routines, how it works |
-| `/products/category/[slug]` | Category product grid                          |
-| `/product/id/[slug]`        | Product detail + merchant offers               |
-| `/builder`                  | Routine builder (local + save)                 |
-| `/routine/[id]`             | Shared routine view                            |
+| Path                        | Description                                                |
+| --------------------------- | ---------------------------------------------------------- |
+| `/`                         | Landing: hero, featured routines, how it works             |
+| `/products/category/[slug]` | Category product grid                                      |
+| `/product/id/[slug]`        | Product detail + merchant offers                           |
+| `/builder`                  | Routine builder (local + save)                             |
+| `/routine/[id]`             | Shared routine view                                        |
 | `/routines`                 | Community routines with filters (`/guides` redirects here) |
-| `/profile/*`                | Saved/created routines, preferences            |
-| `/login`, `/register`, …    | Auth flows                                     |
-| `/admin/*`                  | Admin dashboard (role-gated)                   |
+| `/profile/*`                | Saved/created routines, preferences                        |
+| `/login`, `/register`, …    | Auth flows                                                 |
+| `/admin/*`                  | Admin dashboard (role-gated)                               |
 
 ## Command Scripts
 
 **Backend (`backend/`):**
 
-| Command                               | Description                        |
-| ------------------------------------- | ---------------------------------- |
-| `bun dev`                             | Watch mode API                     |
+| Command                               | Description                             |
+| ------------------------------------- | --------------------------------------- |
+| `bun dev`                             | Watch mode API                          |
 | `bun run dev:pretty`                  | Watch mode API with readable local logs |
-| `bun run build` / `bun run start`     | Production compile + run           |
-| `bun run migrate:up` / `migrate:down` | Umzug migrations                   |
-| `bun run seed:merchants`              | Seed merchant data from CSV        |
-| `bun run test:ses`                    | Send test email via SES            |
+| `bun run build` / `bun run start`     | Production compile + run                |
+| `bun run migrate:up` / `migrate:down` | Umzug migrations                        |
+| `bun run seed:merchants`              | Seed merchant data from CSV             |
+| `bun run test`                        | Run database-free logic tests           |
+| `bun run test:ses`                    | Send test email via SES                 |
 
 **Frontend (`frontend/`):**
 
@@ -295,6 +291,22 @@ Rate limits: classified catalog and auth requests use dedicated IP token buckets
 | `bun dev`                 | Run development frontend         |
 | `bun run build` / `start` | Production build                 |
 | `bun run analyze`         | Bundle analysis (`ANALYZE=true`) |
+| `bun run test`            | Run database-free logic tests    |
+
+## Logic tests
+
+Run `bun run test` from `backend/` or `frontend/`. No running API, database, credentials, or new dependencies are required. Both suites run in the existing CI jobs before builds and deployment.
+
+To run only a relevant file while developing:
+
+```bash
+cd backend
+bun test ./tests/productImport.test.js
+```
+
+The backend tests exercise CSV price parsing and the product-import service with repository test doubles. Frontend tests cover offer selection, market-specific caches, request failures, and rate-limit cooldowns using fake fetch responses and a controlled clock. They do not send real requests or write database rows.
+
+Add small happy-path and regression cases around observable behavior. Avoid CSS assertions, large snapshots, and tests tied to private implementation details. Run the full package suite before pushing; SQL, migrations, authentication, and browser flows still need integration or manual verification. Plain JavaScript test files use Bun’s built-in runner without adding test type packages to application builds.
 
 ## Feature documentation
 

@@ -1,5 +1,6 @@
 import { ContentGuidesClient } from "@/components/admin/ContentGuidesClient";
 import { getFeaturedRoutinesServer } from "@/lib/admin-server";
+import { getRequestRegion } from "@/lib/region.server";
 
 const FEATURED_CAP = 20;
 
@@ -16,6 +17,7 @@ export default async function AdminContentPage() {
   }
 
   const featuredKey = featured.map((f) => f.routineId).join(",");
+  const region = await getRequestRegion();
 
   return (
     <div className="space-y-6">
@@ -23,9 +25,10 @@ export default async function AdminContentPage() {
         Find routines by ID or URL, preview their homepage card, then arrange the featured list on the public landing page (max {FEATURED_CAP}).
       </p>
       <ContentGuidesClient
-        key={featuredKey}
+        key={`${region}:${featuredKey}`}
         initialFeatured={featured}
         featuredLimit={FEATURED_CAP}
+        region={region}
       />
     </div>
   );

@@ -35,4 +35,6 @@ export type FeaturedRoutineCandidate = {
   skinTypeTags: SkinType[];
   previewImageUrls: string[];
   estimatedTotalPrice: number;
+  pricedProducts?: number;
+  missingPriceCount?: number;
 };

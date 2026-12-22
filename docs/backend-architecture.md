@@ -1,10 +1,12 @@
-# ClearUp — Backend Architecture
+# Clearup — Backend Architecture
 
 > **Stack**: Node.js · Express · TypeScript · Sequelize ORM · PostgreSQL · Better Auth · AWS SES / SNS
 
 ---
 
 ## 1. Entity-Relationship (ER) Diagram
+
+Custom routine items can be added and edited in the builder, then saved with catalog review submissions through the bulk-create API. Saved routines display custom items, include matching-currency custom prices, and support notes by routine-item ID. Admins review normalized brand/name groups, track research, complete or dismiss suggestions, and export tracking ID/brand/name research lists at `/admin/catalog-submissions`; these actions leave routine items unchanged.
 
 > Models live in `backend/src/models/`. Associations are wired in `backend/src/associations.ts`.
 > Better Auth owns `user`, `account`, `session`, and `verification` (managed via its own `pg` Pool).
@@ -108,12 +110,28 @@ erDiagram
     ROUTINE_PRODUCT {
         int     id              PK "join table"
         int     routineId       FK
-        int     productId       FK
-        string  category        "ENUM — denormalized; display uses products.category"
+        int     productId       FK "nullable for custom routine item"
+        string  customBrand     "nullable; custom item snapshot"
+        string  customName      "nullable; custom item snapshot"
+        decimal customPrice     "nullable; user-entered whole-product price"
+        string  customCurrency  "nullable; CAD | USD; paired with customPrice"
+        string  category        "ENUM — catalog category or user-selected custom category"
         text    amNote          "AM usage note"
         text    pmNote          "PM usage note"
         int     amStepOrder
         int     pmStepOrder
+        date    createdAt
+        date    updatedAt
+    }
+
+    CATALOG_SUBMISSION {
+        int     id                      PK
+        uuid    trackingId              UK "immutable UUIDv7 for external tracking"
+        int     sourceRoutineProductId  FK "nullable; SET NULL; unique when present"
+        string  brand                   "snapshot"
+        string  name                    "snapshot"
+        string  category                "snapshot"
+        string  status                  "pending | exported | dismissed"
         date    createdAt
         date    updatedAt
     }
@@ -128,6 +146,7 @@ erDiagram
         int     id          PK
         int     productId   FK
         int     merchantId  FK
+        string  region      "CA | US; NULL means unknown historical offer"
         string  website     "buy link"
         float   price       "merchant-specific price; nullable when unavailable"
         boolean stock
@@ -200,7 +219,8 @@ erDiagram
     %% Core app relations (CASCADE on delete)
     USER         ||--o{  ROUTINE          : "has many (CASCADE)"
     ROUTINE      ||--o{  ROUTINE_PRODUCT  : "has many (CASCADE)"
-    PRODUCT      ||--o{  ROUTINE_PRODUCT  : "used in"
+    PRODUCT      o|--o{  ROUTINE_PRODUCT  : "used in"
+    ROUTINE_PRODUCT o|--o| CATALOG_SUBMISSION : "optional source; snapshot survives deletion"
     ROUTINE      }o--o{  PRODUCT          : "belongsToMany via ROUTINE_PRODUCT"
 
     %% Merchant relations
@@ -374,29 +394,29 @@ flowchart TD
 
 ## 3. Component Summary
 
-| Layer | Files | Responsibility |
-|---|---|---|
-| **Entry** | `src/index.ts` | Express app bootstrap, middleware wiring, route mounting, DB sync + migrations |
-| **Config** | `src/config/auth.ts` | Better Auth instance — Google OAuth, email/password, admin plugin, SES hooks |
-| **Config** | `src/db.ts` | Sequelize instance pointing at PostgreSQL (local Docker or cloud via `DATABASE_URL`) |
-| **Models** | `src/models/*.ts` | Sequelize model classes — schema source of truth |
-| **Associations** | `src/associations.ts` | FK constraints + Sequelize `hasMany` / `belongsToMany` wiring |
-| **Middleware** | `src/middleware/requireAuth.ts` | `requireAuth` + `requireAdmin` — session validation, admin whitelist hydration |
-| **Middleware** | `src/middleware/requestLogger.ts` | Request ID and structured request completion logging; runs before CORS and route middleware |
-| **Lib** | `src/lib/logger.ts` | Pino configuration, redaction, safe error serialization, and application error reporting |
-| **Middleware** | `src/middleware/rateLimits.ts` | App IP token buckets and fixed-window limits, plus global IP rate limit |
-| **Lib** | `src/lib/tokenBucket.ts` | Bounded process-local token buckets with continuous refill and idle cleanup |
-| **Config / lib** | `src/config/rateLimitPolicies.ts`, `src/lib/requestRateLimitPolicy.ts` | Central policy values and method/path classification for app bucket dispatch |
-| **Middleware** | `src/middleware/security.ts` | Auth route rate limiting, brute-force limiter, audit logger |
-| **Middleware** | `src/middleware/parseCsvBody.ts` | Multipart CSV parser for admin product import |
-| **Middleware** | `src/middleware/requireMutationHeader.ts` | CSRF-style header check on mutation routes |
-| **Routes** | `src/routes/*.ts` | URL-to-handler mapping; applies per-route middleware (auth guards, rate limits) |
-| **Controllers** | `src/controllers/*.ts` | HTTP request/response handling; delegates to services |
-| **Services** | `src/services/*.ts` | Business logic: product filtering, CSV import, routine bulk ops, notes ordering |
-| **Repositories** | `src/repositories/*.ts` | Direct Sequelize queries; abstraction boundary between services and ORM |
-| **Lib** | `src/lib/sesEmail.ts` | AWS SES v2 transactional email sender (respects `emailStatus`) |
-| **Lib** | `src/lib/dbConfig.ts` | DB URL + SSL resolution for local vs. cloud environments |
-| **Webhooks** | `src/routes/webhookRoutes.ts` | AWS SNS webhook — confirms subscription, handles bounce/complaint to update `emailStatus` |
+| Layer            | Files                                                                  | Responsibility                                                                              |
+| ---------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| **Entry**        | `src/index.ts`                                                         | Express app bootstrap, middleware wiring, route mounting, DB sync + migrations              |
+| **Config**       | `src/config/auth.ts`                                                   | Better Auth instance — Google OAuth, email/password, admin plugin, SES hooks                |
+| **Config**       | `src/db.ts`                                                            | Sequelize instance pointing at PostgreSQL (local Docker or cloud via `DATABASE_URL`)        |
+| **Models**       | `src/models/*.ts`                                                      | Sequelize model classes — schema source of truth                                            |
+| **Associations** | `src/associations.ts`                                                  | FK constraints + Sequelize `hasMany` / `belongsToMany` wiring                               |
+| **Middleware**   | `src/middleware/requireAuth.ts`                                        | `requireAuth` + `requireAdmin` — session validation, admin whitelist hydration              |
+| **Middleware**   | `src/middleware/requestLogger.ts`                                      | Request ID and structured request completion logging; runs before CORS and route middleware |
+| **Lib**          | `src/lib/logger.ts`                                                    | Pino configuration, redaction, safe error serialization, and application error reporting    |
+| **Middleware**   | `src/middleware/rateLimits.ts`                                         | App IP token buckets and fixed-window limits, plus global IP rate limit                     |
+| **Lib**          | `src/lib/tokenBucket.ts`                                               | Bounded process-local token buckets with continuous refill and idle cleanup                 |
+| **Config / lib** | `src/config/rateLimitPolicies.ts`, `src/lib/requestRateLimitPolicy.ts` | Central policy values and method/path classification for app bucket dispatch                |
+| **Middleware**   | `src/middleware/security.ts`                                           | Auth route rate limiting, brute-force limiter, audit logger                                 |
+| **Middleware**   | `src/middleware/parseCsvBody.ts`                                       | Multipart CSV parser for admin product import                                               |
+| **Middleware**   | `src/middleware/requireMutationHeader.ts`                              | CSRF-style header check on mutation routes                                                  |
+| **Routes**       | `src/routes/*.ts`                                                      | URL-to-handler mapping; applies per-route middleware (auth guards, rate limits)             |
+| **Controllers**  | `src/controllers/*.ts`                                                 | HTTP request/response handling; delegates to services                                       |
+| **Services**     | `src/services/*.ts`                                                    | Business logic: product filtering, CSV import, routine bulk ops, notes ordering             |
+| **Repositories** | `src/repositories/*.ts`                                                | Direct Sequelize queries; abstraction boundary between services and ORM                     |
+| **Lib**          | `src/lib/sesEmail.ts`                                                  | AWS SES v2 transactional email sender (respects `emailStatus`)                              |
+| **Lib**          | `src/lib/dbConfig.ts`                                                  | DB URL + SSL resolution for local vs. cloud environments                                    |
+| **Webhooks**     | `src/routes/webhookRoutes.ts`                                          | AWS SNS webhook — confirms subscription, handles bounce/complaint to update `emailStatus`   |
 
 See [Backend logging](backend-logging.md) for log fields, event categories, retention expectations, and approximate volume.
 
@@ -404,12 +424,12 @@ See [Backend logging](backend-logging.md) for log fields, event categories, rete
 
 ## 4. External Service Integrations
 
-| Service | Purpose | Direction |
-|---|---|---|
-| **AWS SES v2** | Transactional email (verification, password reset) | Outbound |
-| **AWS SNS** | Bounce & complaint notifications → update `user.emailStatus` | Inbound webhook |
-| **Google OAuth 2.0** | Social sign-in via Better Auth `socialProviders.google` | Outbound OAuth redirect |
-| **PostgreSQL** | Primary data store (Docker locally; cloud in production) | Bidirectional |
+| Service              | Purpose                                                      | Direction               |
+| -------------------- | ------------------------------------------------------------ | ----------------------- |
+| **AWS SES v2**       | Transactional email (verification, password reset)           | Outbound                |
+| **AWS SNS**          | Bounce & complaint notifications → update `user.emailStatus` | Inbound webhook         |
+| **Google OAuth 2.0** | Social sign-in via Better Auth `socialProviders.google`      | Outbound OAuth redirect |
+| **PostgreSQL**       | Primary data store (Docker locally; cloud in production)     | Bidirectional           |
 
 ---
 
@@ -417,13 +437,13 @@ See [Backend logging](backend-logging.md) for log fields, event categories, rete
 
 The backend configures app policies centrally in `backend/src/config/rateLimitPolicies.ts`. All app policies currently key on IP: token buckets use Express `req.ip`, normalized with `ipKeyGenerator` (IPv4 address or IPv6 /56 subnet), and fixed-window limits use the limiter's IP key. User-ID keys are not implemented. Known classified routes use one app bucket instead of the shared global bucket.
 
-| App policy | Scope | Capacity / refill |
-|---|---|---|
-| `catalog` | Catalog product GET/HEAD routes and merchant directory GET/HEAD | Burst 20; 2 tokens/sec |
-| `sessionReads` | Session reads, including `get-session`, `/me`, session and account lists | Burst 30; 1 token/sec |
-| `login` | Email/password login | Burst 5; 1 token/100 sec |
-| `recovery` | Registration, password reset, and verification flows (shared bucket) | Burst 5; 1 token/60 sec |
-| `otherAuth` | Google OAuth/callback, logout, profile/account changes, and remaining enabled auth actions | Burst 20; 1 token/sec |
+| App policy     | Scope                                                                                      | Capacity / refill        |
+| -------------- | ------------------------------------------------------------------------------------------ | ------------------------ |
+| `catalog`      | Catalog product GET/HEAD routes and merchant directory GET/HEAD                            | Burst 20; 2 tokens/sec   |
+| `sessionReads` | Session reads, including `get-session`, `/me`, session and account lists                   | Burst 30; 1 token/sec    |
+| `login`        | Email/password login                                                                       | Burst 5; 1 token/100 sec |
+| `recovery`     | Registration, password reset, and verification flows (shared bucket)                       | Burst 5; 1 token/60 sec  |
+| `otherAuth`    | Google OAuth/callback, logout, profile/account changes, and remaining enabled auth actions | Burst 20; 1 token/sec    |
 
 Catalog merchant batches are capped at 40 product IDs, so a full 40-product page needs one offer batch. Catalog and builder clients reuse successful offers for 60 seconds (a bounded browser cache) and honor a shared merchant-offer cooldown after 429. These reduce requests without changing the catalog bucket or separating its merchant endpoints. Product images are loaded separately from their image URLs.
 

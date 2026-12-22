@@ -3,6 +3,7 @@ import { importProcessor } from "./services/ImportProcessorService";
 import express from "express";
 import productRoutes from "./routes/productRoutes";
 import routineRoutes from "./routes/routineRoutes";
+import catalogSubmissionRoutes from "./routes/catalogSubmissionRoutes";
 import merchantRoutes from "./routes/merchantRoutes";
 import userRoutes from "./routes/userRoutes";
 import webhookRoutes from "./routes/webhookRoutes";
@@ -116,6 +117,10 @@ app.all("/api/auth/*path", toNodeHandler(auth));
 // Routes
 app.use("/api/users", userRoutes);
 app.use("/api/products", productRoutes);
+app.use("/api/catalog-submissions", (req, res, next) => {
+  if (["POST", "PATCH"].includes(req.method)) return routineMutateLimiter(req, res, next);
+  next();
+}, catalogSubmissionRoutes);
 app.use(
   "/api/routines",
   (req, res, next) => {

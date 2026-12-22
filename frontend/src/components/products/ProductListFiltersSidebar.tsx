@@ -178,7 +178,7 @@ export default function ProductListFiltersSidebar({
         id="price"
         instanceId={instanceId}
         appearance={appearance}
-        title={appearance === "rail" ? "Price (CAD)" : "Price"}
+        title="Price"
         selectedCount={
           filters.minPrice > 0 || filters.maxPrice < PRODUCT_PRICE_SLIDER_MAX
             ? 1
@@ -189,7 +189,7 @@ export default function ProductListFiltersSidebar({
       >
         <PriceRangeFilter
           idPrefix={`${instanceId}-product-price`}
-          title="Catalog price (CAD)"
+          title="Catalog price"
           value={draftPriceRange}
           onChange={onDraftPriceChange}
           sliderMax={PRODUCT_PRICE_SLIDER_MAX}

@@ -1,3 +1,4 @@
+import { DEFAULT_REGION, type Region } from "../lib/region";
 import { Op } from "sequelize";
 import ProductMerchantModel from "../models/ProductMerchant";
 import MerchantModel from "../models/Merchant";
@@ -10,30 +11,24 @@ import {
 import { withFencedImportWrite } from "./ImportJobRepository";
 
 export class ProductMerchantRepository {
-  // GET all merchants for a product
-  async findByProductId(productId: number): Promise<ProductMerchantWithDetails[]> {
-    const productMerchants = await ProductMerchantModel.findAll({
-      where: { productId },
-      include: [
-        {
-          model: MerchantModel,
-          as: "merchant", // Must match the alias in associations.ts
-          attributes: ["id", "name", "logo"],
-        },
-      ],
+  async findByProductIdAndRegion(productId: number, region: Region): Promise<ProductMerchantWithDetails[]> {
+    const rows = await ProductMerchantModel.findAll({
+      where: { productId, region },
+      include: [{ model: MerchantModel, as: "merchant", attributes: ["id", "name", "logo"] }],
     });
-    return productMerchants.map((pm: any) => this.mapToProductMerchantWithDetailsType(pm));
+    return rows.map((pm: any) => this.mapToProductMerchantWithDetailsType(pm));
   }
 
   // GET all merchant rows for many products (single query).
   async findByProductIds(
     productIds: number[],
+    region: Region = DEFAULT_REGION,
   ): Promise<ProductMerchantWithDetails[]> {
     if (!productIds.length) {
       return [];
     }
     const productMerchants = await ProductMerchantModel.findAll({
-      where: { productId: { [Op.in]: productIds } },
+      where: { productId: { [Op.in]: productIds }, region },
       include: [
         {
           model: MerchantModel,
@@ -54,29 +49,29 @@ export class ProductMerchantRepository {
       : null;
   }
 
-  async getLowestPriceByProductId(productId: number): Promise<number | null> {
-    const lowestPrice = await ProductMerchantModel.min("price", {
-      where: { productId, price: { [Op.ne]: null } },
-    });
-    return typeof lowestPrice === "number" && Number.isFinite(lowestPrice)
-      ? lowestPrice
-      : null;
-  }
-
   async upsertImportedOffer(data: {
     productId: number;
     merchantId: number;
+    region: string;
     website: string;
     price: number | null;
     stock?: boolean;
     preserveExistingPrice?: boolean;
   }): Promise<boolean> {
-    return withFencedImportWrite(async (transaction) => {
-    const [offer, created] = await ProductMerchantModel.findOrCreate({
-      where: { productId: data.productId, merchantId: data.merchantId },
+    try { return await withFencedImportWrite(async (transaction) => {
+    const matches = await ProductMerchantModel.findAll({
+      where: { productId: data.productId, merchantId: data.merchantId, region: data.region },
+      transaction,
+    });
+    if (matches.length > 1) throw new Error("REGIONAL_OFFER_CONFLICT: multiple offers exist for this product, merchant, and region.");
+    const [offer, created] = matches.length === 1
+      ? [matches[0], false] as const
+      : await ProductMerchantModel.findOrCreate({
+      where: { productId: data.productId, merchantId: data.merchantId, region: data.region },
       defaults: {
         productId: data.productId,
         merchantId: data.merchantId,
+        region: data.region,
         website: data.website,
         price: data.price,
         stock: data.stock ?? (data.price !== null),
@@ -95,19 +90,28 @@ export class ProductMerchantRepository {
     }
     return created;
     });
+    } catch (error: any) {
+      if (error?.name === "SequelizeUniqueConstraintError") {
+        throw new Error("REGIONAL_OFFER_CONFLICT: a regional offer was added concurrently; review the product, merchant, and region pair.");
+      }
+      throw error;
+    }
   }
 
   async refreshImportedPrice(data: {
     productId: number;
     merchantId: number;
+    region: string;
     price: number | null;
     stock: boolean;
   }): Promise<boolean> {
     return withFencedImportWrite(async (transaction) => {
-    const offer = await ProductMerchantModel.findOne({
-      where: { productId: data.productId, merchantId: data.merchantId },
+    const matches = await ProductMerchantModel.findAll({
+      where: { productId: data.productId, merchantId: data.merchantId, region: data.region },
       transaction,
     });
+    if (matches.length > 1) throw new Error("REGIONAL_OFFER_CONFLICT: multiple offers exist for this product, merchant, and region.");
+    const offer = matches[0];
     if (!offer) return false;
     await offer.update({
       price: data.price,
@@ -129,7 +133,7 @@ export class ProductMerchantRepository {
       return this.mapToProductMerchantType(productMerchant);
     } catch (error: any) {
       if (error.name === "SequelizeUniqueConstraintError") {
-        throw new Error("This merchant already exists in this product.");
+        throw new Error("This regional offer already exists for this product.");
       }
       throw error;
     }
@@ -140,16 +144,35 @@ export class ProductMerchantRepository {
     id: number,
     updates: UpdateProductMerchantInput,
   ): Promise<ProductMerchant | null> {
+    const existing = await ProductMerchantModel.findByPk(id);
+    if (!existing) return null;
+    if (existing.region !== updates.region) {
+      if (existing.region !== null) {
+        throw new Error("Changing an offer's region is not supported; create a separate regional offer instead.");
+      }
+    }
+    try {
     const [rows, [updatedProductMerchant]] = await ProductMerchantModel.update(
       updates,
       {
-        where: { id },
+        where: {
+          id,
+          productId: existing.productId,
+          merchantId: existing.merchantId,
+          region: existing.region,
+        },
         returning: true,
       }
     );
     return rows > 0
       ? this.mapToProductMerchantType(updatedProductMerchant)
       : null;
+    } catch (error: any) {
+      if (error?.name === "SequelizeUniqueConstraintError") {
+        throw new Error("REGIONAL_OFFER_CONFLICT: an offer already exists for this product, merchant, and region.");
+      }
+      throw error;
+    }
   }
 
   // DELETE a Products Merchant
@@ -163,6 +186,7 @@ export class ProductMerchantRepository {
       id: dbProductMerchant.id,
       productId: dbProductMerchant.productId,
       merchantId: dbProductMerchant.merchantId,
+      region: dbProductMerchant.region ?? null,
       website: dbProductMerchant.website,
       price: dbProductMerchant.price,
       stock: dbProductMerchant.stock,
@@ -176,6 +200,7 @@ export class ProductMerchantRepository {
       id: dbProductMerchant.id,
       productId: dbProductMerchant.productId,
       merchantId: dbProductMerchant.merchantId,
+      region: dbProductMerchant.region ?? null,
       website: dbProductMerchant.website,
       price: dbProductMerchant.price,
       stock: dbProductMerchant.stock,

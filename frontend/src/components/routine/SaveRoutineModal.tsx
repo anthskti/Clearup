@@ -6,6 +6,7 @@ import Link from "next/link";
 import { X, CheckCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { SkinType } from "@/types/product";
+import { readBuilderDraftDetails } from "@/lib/copyRoutineToBuilder";
 import RoutineShareLink from "./RoutineShareLink";
 
 const emptySubscribe = () => () => {};
@@ -24,8 +25,9 @@ interface SaveRoutineModalProps {
 }
 
 function SaveRoutineModalBody({ onClose, skinTypeTags, onSave }: Omit<SaveRoutineModalProps, "isOpen">) {
-  const [routineName, setRoutineName] = useState("");
-  const [routineDescription, setRoutineDescription] = useState("");
+  const [draftDetails] = useState(readBuilderDraftDetails);
+  const [routineName, setRoutineName] = useState(draftDetails.name ?? "");
+  const [routineDescription, setRoutineDescription] = useState(draftDetails.description ?? "");
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedRoutineId, setSavedRoutineId] = useState<number | null>(null);

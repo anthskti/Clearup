@@ -1,7 +1,7 @@
 import type { ProductCategory } from "@/types/product";
 
 interface RoutineNoteItemHeaderProps {
-  stepOrder: number;
+  stepOrder: number | null;
   productName: string;
   productBrand: string;
   category: ProductCategory;
@@ -18,7 +18,7 @@ export default function RoutineNoteItemHeader({
   if (variant === "builder") {
     return (
       <div className="mb-2 flex items-start gap-3">
-        <span className="pt-0.5 text-sm font-medium text-zinc-600" aria-label={`Step ${stepOrder}`}>{stepOrder}</span>
+        <span className="pt-0.5 text-sm font-medium text-zinc-600" aria-label={stepOrder === null ? undefined : `Step ${stepOrder}`}>{stepOrder ?? "Unassigned"}</span>
         <div className="min-w-0">
           <div className="text-sm leading-5">
             <span className="font-medium text-zinc-600">{productBrand}</span>{" "}

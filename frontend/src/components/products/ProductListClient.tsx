@@ -1,4 +1,6 @@
 "use client";
+
+import { useRegion } from "@/components/RegionProvider";
 import { useEffect, useState } from "react";
 import ProductImage from "@/components/ui/ProductImage";
 import Link from "next/link";
@@ -19,6 +21,7 @@ import { SkinTypeTags } from "./SkinTypeTags";
 import ProductListFiltersSidebar from "./ProductListFiltersSidebar";
 import ProductFiltersSheet from "./ProductFiltersSheet";
 import ProductCatalogPagination from "./ProductCatalogPagination";
+import { Skeleton } from "@/components/ui/skeleton";
 import MerchantOffersNotice from "./MerchantOffersNotice";
 import { ServiceNotice } from "@/components/ServiceNotice";
 import { getCatalogMerchantOffersByProductIds } from "@/lib/catalogMerchantOffers";
@@ -106,7 +109,6 @@ export default function ProductListClient({
     searchQuery,
     commitSearch,
     clearFilters,
-    isFiltered,
     totalCount,
     isNavigating,
     page,
@@ -133,6 +135,7 @@ export default function ProductListClient({
   ]);
 
   const productKey = products.map((product) => product.id).join(",");
+  const region = useRegion();
   const currentOfferFailure = offerFailure?.productKey === productKey ? offerFailure : null;
 
   useEffect(() => {
@@ -140,7 +143,7 @@ export default function ProductListClient({
     const productIds = products.map((product) => product.id);
     if (!productIds.length) return;
 
-    void getCatalogMerchantOffersByProductIds(productIds, { signal: controller.signal }).then(({ offers, error: offerError }) => {
+    void getCatalogMerchantOffersByProductIds(productIds, { signal: controller.signal }, region).then(({ offers, error: offerError }) => {
       if (controller.signal.aborted) return;
       setOfferPrices((previous) => ({
         ...previous,
@@ -162,7 +165,7 @@ export default function ProductListClient({
     return () => {
       controller.abort();
     };
-  }, [products, productKey, offerRetryVersion]);
+  }, [products, productKey, offerRetryVersion, region]);
 
   const retryOffers = () => {
     if (currentOfferFailure?.isRetrying) return;
@@ -298,14 +301,25 @@ export default function ProductListClient({
           </div>
         );
       }
-      case "price":
+      case "price": {
+        const price = offerPrices[product.id];
+        const failed = currentOfferFailure && !currentOfferFailure.isRetrying;
+        if (price === undefined && !failed) {
+          return (
+            <span role="status" aria-label="Loading price" className="block">
+              <Skeleton className="h-5 w-16" aria-hidden />
+            </span>
+          );
+        }
         return (
-          <span className="font-bold text-zinc-900 block">
-            {offerPrices[product.id] == null
-              ? "-"
-              : `$${offerPrices[product.id]!.toFixed(2)}`}
+          <span
+            className="block font-bold text-zinc-900"
+            aria-label={price == null ? (failed && price === undefined ? "Price could not be loaded" : "No price listed") : undefined}
+          >
+            {price == null ? "-" : `$${price.toFixed(2)}`}
           </span>
         );
+      }
       case "add":
         return (
           <AddToRoutineButton
@@ -388,11 +402,6 @@ export default function ProductListClient({
   const emptyState = (
     <div className="p-12 text-center text-sm text-zinc-500">
       <p className="font-medium text-zinc-700">{error ? "Products couldn’t be loaded" : "No products found"}</p>
-      {/* <p className="mt-1">
-        {error ? "Results will return when the service is available." : isFiltered
-          ? "Try adjusting your filters or search."
-          : "No products here yet."}
-      </p> */}
       {activeFilterCount > 0 && (
         <button
           type="button"

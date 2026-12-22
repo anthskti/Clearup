@@ -44,7 +44,7 @@ export default function GuidesFilters({ initialTags, initialTagsParam, initialMi
     if (nextTags.length) params.set("tags", nextTags.join(","));
     if (range[0] > 0) params.set("minPrice", String(range[0]));
     if (range[1] < GUIDES_PRICE_SLIDER_MAX) params.set("maxPrice", String(range[1]));
-    startTransition(() => router.push(params.size ? `/routines?${params}` : "/routines"));
+    startTransition(() => router.push(`/routines?${params}`));
   }
 
   function navigatePage(nextPage: number) {
@@ -115,10 +115,10 @@ export default function GuidesFilters({ initialTags, initialTagsParam, initialMi
           ))}
         </fieldset>
         <section className="border-t border-zinc-100 pt-4" aria-label="Estimated routine total">
-          <h2 className="mb-2 text-sm font-medium text-zinc-700">Routine total (CAD)</h2>
+          <h2 className="mb-2 text-sm font-medium text-zinc-700">Routine total</h2>
           <PriceRangeFilter
             idPrefix={`routines-${instance}`}
-            title="Routine total (CAD)"
+            title="Routine total"
             hideTitle
             size="compact"
             value={priceRange}

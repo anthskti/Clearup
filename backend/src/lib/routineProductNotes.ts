@@ -7,7 +7,8 @@ import {
 import { MAX_ROUTINE_PRODUCTS } from "./routineProductItems";
 
 export type RoutineNoteUpdateInput = {
-  productId: number;
+  productId?: number;
+  routineProductId?: number;
   amNote?: string | null;
   pmNote?: string | null;
   amStepOrder?: number | null;
@@ -19,10 +20,12 @@ function parseNoteUpdate(entry: unknown, index: number): RoutineNoteUpdateInput 
     throw new RoutineProductValidationError(`updates[${index}] must be an object`);
   }
   const o = entry as Record<string, unknown>;
-  const productId = parsePositiveInt(
-    o.productId,
-    `updates[${index}].productId`,
-  );
+  if ((o.productId !== undefined) === (o.routineProductId !== undefined)) {
+    throw new RoutineProductValidationError(`updates[${index}] must identify exactly one productId or routineProductId`);
+  }
+  const identity = o.routineProductId !== undefined
+    ? { routineProductId: parsePositiveInt(o.routineProductId, `updates[${index}].routineProductId`) }
+    : { productId: parsePositiveInt(o.productId, `updates[${index}].productId`) };
 
   const amNote = parseOptionalUserNote(o.amNote, `updates[${index}].amNote`);
   const pmNote = parseOptionalUserNote(o.pmNote, `updates[${index}].pmNote`);
@@ -46,7 +49,7 @@ function parseNoteUpdate(entry: unknown, index: number): RoutineNoteUpdateInput 
     );
   }
 
-  const update: RoutineNoteUpdateInput = { productId };
+  const update: RoutineNoteUpdateInput = { ...identity };
   if (amNote !== undefined) update.amNote = amNote;
   if (pmNote !== undefined) update.pmNote = pmNote;
   if (amStepOrder !== undefined) update.amStepOrder = amStepOrder;
@@ -70,11 +73,12 @@ export function parseRoutineNoteUpdates(raw: unknown): RoutineNoteUpdateInput[] 
     );
   }
 
-  const byProduct = new Map<number, RoutineNoteUpdateInput>();
+  const byProduct = new Map<string, RoutineNoteUpdateInput>();
   for (let i = 0; i < raw.length; i += 1) {
     const parsed = parseNoteUpdate(raw[i], i);
-    const prev = byProduct.get(parsed.productId);
-    byProduct.set(parsed.productId, prev ? { ...prev, ...parsed } : parsed);
+    const key = parsed.routineProductId !== undefined ? `row:${parsed.routineProductId}` : `product:${parsed.productId}`;
+    const prev = byProduct.get(key);
+    byProduct.set(key, prev ? { ...prev, ...parsed } : parsed);
   }
   return [...byProduct.values()];
 }

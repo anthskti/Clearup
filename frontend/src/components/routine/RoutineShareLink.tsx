@@ -2,21 +2,71 @@
 
 import { useState } from "react";
 import { Copy, Check, ExternalLink } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
-
-export default function RoutineShareLink({ routineId }: { routineId: string }) {
+export default function RoutineShareLink({
+  routineId,
+  compact = false,
+  buttonClassName,
+}: {
+  routineId: string;
+  compact?: boolean;
+  buttonClassName?: string;
+}) {
   const [status, setStatus] = useState("");
+  const [manualLink, setManualLink] = useState("");
 
   async function copyLink() {
-    const origin = window.location.hostname === "localhost"
-      ? window.location.origin
-      : "https://clearup.skin";
+    const origin =
+      window.location.hostname === "localhost"
+        ? window.location.origin
+        : "https://clearup.skin";
+    const url = `${origin}/routine/${routineId}`;
     try {
-      await navigator.clipboard.writeText(`${origin}/routine/${routineId}`);
+      await navigator.clipboard.writeText(url);
+      setManualLink("");
       setStatus("Link copied");
     } catch {
-      setStatus("Couldn't copy the link. Copy it from your browser's address bar.");
+      if (compact) setManualLink(url);
+      setStatus(
+        compact
+          ? "Couldn't copy the link automatically."
+          : "Couldn't copy the link. Copy it from your browser's address bar.",
+      );
     }
+  }
+
+  if (compact) {
+    return (
+      <div className="min-w-0">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={copyLink}
+          aria-label={status === "Link copied" ? "Link copied" : "Copy link"}
+          className={buttonClassName}
+        >
+          {status === "Link copied" ? (
+            <Check size={16} aria-hidden="true" />
+          ) : (
+            <Copy size={16} aria-hidden="true" />
+          )}
+          {status === "Link copied" ? "Copied" : "Copy link"}
+        </Button>
+        <p role="status" className="mt-1 text-xs leading-relaxed text-zinc-600">
+          {status}
+        </p>
+        {manualLink && (
+          <input
+            aria-label="Routine link to copy"
+            readOnly
+            value={manualLink}
+            onFocus={(event) => event.target.select()}
+            className="mt-1 w-full rounded border border-zinc-300 p-2 text-sm"
+          />
+        )}
+      </div>
+    );
   }
 
   return (
@@ -34,14 +84,20 @@ export default function RoutineShareLink({ routineId }: { routineId: string }) {
         />
         <button
           type="button"
-          aria-label={status === "Link copied" ? "Link copied" : "Copy routine link"}
+          aria-label={status === "Link copied" ? "Link copied" : "Copy link"}
           onClick={copyLink}
           className="flex h-full w-11 shrink-0 items-center justify-center border-l border-zinc-200 text-zinc-600 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-[#0e4a84]"
         >
-          {status === "Link copied" ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
+          {status === "Link copied" ? (
+            <Check size={16} aria-hidden="true" />
+          ) : (
+            <Copy size={16} aria-hidden="true" />
+          )}
         </button>
       </div>
-      <p role="status" className="mt-1 text-xs text-zinc-600">{status}</p>
+      <p role="status" className="mt-1 text-xs text-zinc-600">
+        {status}
+      </p>
     </div>
   );
 }

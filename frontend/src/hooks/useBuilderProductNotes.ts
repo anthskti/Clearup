@@ -1,3 +1,4 @@
+import { BUILDER_DRAFT_KEYS } from "@/lib/copyRoutineToBuilder";
 import {
   useCallback,
   useMemo,
@@ -5,18 +6,19 @@ import {
   useSyncExternalStore,
 } from "react";
 import type {
+  BuilderItemId,
   BuilderProductNoteEntry,
-  RoutineNoteDisplay,
+  BuilderNoteRow,
 } from "@/types/builder";
-import type { Product, ProductCategory } from "@/types/product";
+import type { ProductCategory } from "@/types/product";
 import type { TimeOfDay } from "@/types/routine";
 import { useBuilderDraftPersistence } from "@/hooks/useBuilderDraftPersistence";
 
-const STORAGE_KEY = "builder-product-notes";
+const STORAGE_KEY = BUILDER_DRAFT_KEYS.notes;
 const emptySubscribe = () => () => {};
 
 function emptyEntry(
-  product: Pick<Product, "id" | "name" | "brand">,
+  product: { id: BuilderItemId; name: string; brand: string },
   category: ProductCategory,
 ): BuilderProductNoteEntry {
   return {
@@ -63,19 +65,19 @@ function reindexAll(entries: BuilderProductNoteEntry[]): BuilderProductNoteEntry
 
 function dropEmptyEntries(entries: BuilderProductNoteEntry[]): BuilderProductNoteEntry[] {
   return entries.filter(
-    (e) => e.amStepOrder !== null || e.pmStepOrder !== null,
+    (e) => e.amStepOrder !== null || e.pmStepOrder !== null || e.amNote !== "" || e.pmNote !== "",
   );
 }
 
 function toDisplayRow(
   entry: BuilderProductNoteEntry,
   timeOfDay: TimeOfDay,
-): RoutineNoteDisplay {
+): BuilderNoteRow {
   const isAm = timeOfDay === "AM";
   return {
     productId: entry.productId,
     timeOfDay,
-    stepOrder: (isAm ? entry.amStepOrder : entry.pmStepOrder) ?? 1,
+    stepOrder: isAm ? entry.amStepOrder : entry.pmStepOrder,
     userNote: isAm ? entry.amNote : entry.pmNote,
     productName: entry.productName,
     productBrand: entry.productBrand,
@@ -96,7 +98,16 @@ function readStoredEntries(): BuilderProductNoteEntry[] {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as BuilderProductNoteEntry[]) : [];
+    return Array.isArray(parsed) ? parsed.filter((entry): entry is BuilderProductNoteEntry => {
+      if (!entry || typeof entry !== "object") return false;
+      const validId = typeof entry.productId === "number"
+        ? Number.isSafeInteger(entry.productId) && entry.productId > 0
+        : typeof entry.productId === "string" && entry.productId.startsWith("custom:");
+      const validStep = (step: unknown) => step === null || (typeof step === "number" && Number.isSafeInteger(step) && step > 0);
+      return validId && typeof entry.productName === "string" && typeof entry.productBrand === "string" &&
+        typeof entry.category === "string" && typeof entry.amNote === "string" && typeof entry.pmNote === "string" &&
+        validStep(entry.amStepOrder) && validStep(entry.pmStepOrder);
+    }) : [];
   } catch (e) {
     console.error("Failed to parse product notes", e);
     return [];
@@ -117,7 +128,7 @@ export function useBuilderProductNotes() {
 
   const addProductNote = useCallback(
     (
-      product: Pick<Product, "id" | "name" | "brand">,
+      product: { id: BuilderItemId; name: string; brand: string },
       category: ProductCategory,
       timeOfDay: TimeOfDay,
       userNote: string,
@@ -161,7 +172,7 @@ export function useBuilderProductNotes() {
   );
 
   const updateProductNote = useCallback(
-    (productId: number, timeOfDay: TimeOfDay, userNote: string) => {
+    (productId: BuilderItemId, timeOfDay: TimeOfDay, userNote: string) => {
       setEntries((prev) =>
         prev.map((e) => {
           if (e.productId !== productId) return e;
@@ -175,7 +186,7 @@ export function useBuilderProductNotes() {
   );
 
   const removeProductNote = useCallback(
-    (productId: number, timeOfDay: TimeOfDay) => {
+    (productId: BuilderItemId, timeOfDay: TimeOfDay) => {
       setEntries((prev) => {
         const updated = prev.map((e) => {
           if (e.productId !== productId) return e;
@@ -189,8 +200,16 @@ export function useBuilderProductNotes() {
     [],
   );
 
-  const removeNotesForProduct = useCallback((productId: number) => {
-    setEntries((prev) => prev.filter((e) => e.productId !== productId));
+  const removeNotesForProduct = useCallback((productId: BuilderItemId) => {
+    setEntries((prev) => reindexAll(prev.filter((e) => e.productId !== productId)));
+  }, []);
+
+  const updateProductDetails = useCallback((
+    product: { id: BuilderItemId; name: string; brand: string },
+    category: ProductCategory,
+  ) => {
+    setEntries((prev) => prev.map((entry) => entry.productId === product.id
+      ? { ...entry, productName: product.name, productBrand: product.brand, category } : entry));
   }, []);
 
   const clearProductNotes = useCallback(() => {
@@ -200,8 +219,8 @@ export function useBuilderProductNotes() {
   const morningNotes = useMemo(
     () =>
       entries
-        .filter((e) => e.amStepOrder !== null)
-        .sort((a, b) => (a.amStepOrder ?? 0) - (b.amStepOrder ?? 0))
+        .filter((e) => e.amStepOrder !== null || e.amNote !== "")
+        .sort((a, b) => (a.amStepOrder ?? Infinity) - (b.amStepOrder ?? Infinity))
         .map((e) => toDisplayRow(e, "AM")),
     [entries],
   );
@@ -209,8 +228,8 @@ export function useBuilderProductNotes() {
   const eveningNotes = useMemo(
     () =>
       entries
-        .filter((e) => e.pmStepOrder !== null)
-        .sort((a, b) => (a.pmStepOrder ?? 0) - (b.pmStepOrder ?? 0))
+        .filter((e) => e.pmStepOrder !== null || e.pmNote !== "")
+        .sort((a, b) => (a.pmStepOrder ?? Infinity) - (b.pmStepOrder ?? Infinity))
         .map((e) => toDisplayRow(e, "PM")),
     [entries],
   );
@@ -225,6 +244,7 @@ export function useBuilderProductNotes() {
     updateProductNote,
     removeProductNote,
     removeNotesForProduct,
+    updateProductDetails,
     clearProductNotes,
   };
 }
