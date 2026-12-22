@@ -6,16 +6,20 @@ import { Copy, Check, ExternalLink } from "lucide-react";
 
 export default function RoutineShareLink({ routineId, compact = false }: { routineId: string; compact?: boolean }) {
   const [status, setStatus] = useState("");
+  const [manualLink, setManualLink] = useState("");
 
   async function copyLink() {
     const origin = window.location.hostname === "localhost"
       ? window.location.origin
       : "https://clearup.skin";
+    const url = `${origin}/routine/${routineId}`;
     try {
-      await navigator.clipboard.writeText(`${origin}/routine/${routineId}`);
+      await navigator.clipboard.writeText(url);
+      setManualLink("");
       setStatus("Link copied");
     } catch {
-      setStatus("Couldn't copy the link. Copy it from your browser's address bar.");
+      if (compact) setManualLink(url);
+      setStatus(compact ? "Couldn't copy the link automatically." : "Couldn't copy the link. Copy it from your browser's address bar.");
     }
   }
 
@@ -29,9 +33,12 @@ export default function RoutineShareLink({ routineId, compact = false }: { routi
           className="inline-flex min-h-11 items-center gap-2 rounded-md border border-zinc-200 bg-white px-3 text-sm font-medium text-zinc-700 shadow-sm hover:bg-zinc-50 active:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0e4a84]"
         >
           {status === "Link copied" ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
-          {status === "Link copied" ? "Copied" : "Copy link"}
+          {status === "Link copied" ? "Copied" : "Copy routine link"}
         </button>
         <p role="status" className="mt-1 text-xs leading-relaxed text-zinc-600">{status}</p>
+        {manualLink && (
+          <input aria-label="Routine link to copy" readOnly value={manualLink} onFocus={(event) => event.target.select()} className="mt-1 w-full rounded border border-zinc-300 p-2 text-sm" />
+        )}
       </div>
     );
   }

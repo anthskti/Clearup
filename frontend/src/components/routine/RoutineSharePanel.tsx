@@ -1,0 +1,209 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Download, Share2, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import RoutineShareLink from "./RoutineShareLink";
+import {
+  routineCardLayouts,
+  routineCardPalettes,
+  usesRoutineCardPeriods,
+  type RoutineCardData,
+  type RoutineCardLayout,
+  type RoutineCardPalette,
+} from "@/lib/routineCardData";
+import type { prepareRoutineCardImages } from "@/lib/routineCardExport";
+
+function Selector<T extends string>({ title, labels, value, onChange, columns }: {
+  title: string;
+  labels: Record<T, string>;
+  value: T;
+  onChange: (value: T) => void;
+  columns: string;
+}) {
+  return (
+    <fieldset className="min-w-0">
+      <legend className="mb-1 text-xs font-semibold text-zinc-600">{title}</legend>
+      <div className={`grid gap-1 rounded-xl bg-zinc-100 p-1 ${columns}`}>
+        {(Object.keys(labels) as T[]).map((option) => (
+          <label key={option} className="relative min-w-0 cursor-pointer">
+            <input
+              type="radio"
+              name={title.toLowerCase()}
+              checked={value === option}
+              onChange={() => onChange(option)}
+              className="peer sr-only"
+            />
+            <span className="flex min-h-11 select-none touch-manipulation items-center justify-center rounded-lg px-1 text-center text-sm font-medium tracking-[-0.01em] text-zinc-600 transition-[background-color,color,box-shadow] duration-150 hover:bg-white/60 peer-checked:bg-white peer-checked:text-zinc-950 peer-checked:shadow-sm peer-checked:ring-1 peer-checked:ring-zinc-950/5 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#0e4b84] motion-reduce:transition-none">
+              {labels[option]}
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+type PreparedCard = { source: RoutineCardData; key: string; url: string; file: File; canShare: boolean };
+
+function ShareDialog({ routineId, data, onClose }: { routineId: string; data: RoutineCardData; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const preview = useRef<HTMLDivElement>(null);
+  const imageCache = useRef<Promise<Awaited<ReturnType<typeof prepareRoutineCardImages>>> | null>(null);
+  const pngCache = useRef(new Map<string, Blob>());
+  const [palette, setPalette] = useState<RoutineCardPalette>("normal");
+  const [layout, setLayout] = useState<RoutineCardLayout>("compact");
+  const [attempt, setAttempt] = useState(0);
+  const [prepared, setPrepared] = useState<PreparedCard | null>(null);
+  const [errorKey, setErrorKey] = useState("");
+  const [sharing, setSharing] = useState(false);
+  const [shareError, setShareError] = useState("");
+  const selection = `${palette}-${layout}`;
+  const request = `${selection}-${attempt}`;
+  const card = prepared?.key === request && prepared.source === data ? prepared : null;
+  const hasError = errorKey === request;
+  const hasProducts = data.products.length > 0;
+  const productCount = usesRoutineCardPeriods(data, layout) ? data.assignedCount : data.products.length;
+
+  useEffect(() => {
+    const panel = dialog.current;
+    const opener = document.activeElement;
+    const previousOverflow = document.body.style.overflow;
+    panel?.showModal();
+    document.body.style.overflow = "hidden";
+    return () => {
+      panel?.close();
+      document.body.style.overflow = previousOverflow;
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+    };
+  }, []);
+
+  useEffect(() => {
+    imageCache.current = null;
+    const cache = pngCache.current;
+    cache.clear();
+    return () => cache.clear();
+  }, [data]);
+
+  useEffect(() => {
+    if (!hasProducts) return;
+    let active = true;
+    let url: string | undefined;
+    async function prepare() {
+      try {
+        let blob = pngCache.current.get(selection);
+        if (!blob) {
+          const { prepareRoutineCardImages, renderRoutineCard } = await import("@/lib/routineCardExport");
+          if (!active) return;
+          imageCache.current ??= prepareRoutineCardImages(data.products);
+          const images = await imageCache.current;
+          if (!active) return;
+          blob = await renderRoutineCard(data, palette, layout, images);
+          if (!active) return;
+          pngCache.current.set(selection, blob);
+        }
+        if (!active) return;
+        const slug = data.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
+        const file = new File([blob], `${slug || "clearup-routine"}-${selection}.png`, { type: "image/png" });
+        url = URL.createObjectURL(file);
+        const canShare = typeof navigator.share === "function" && navigator.canShare?.({ files: [file] }) === true;
+        setPrepared({ source: data, key: request, url, file, canShare });
+        if (preview.current) preview.current.scrollTop = 0;
+      } catch {
+        if (active) setErrorKey(request);
+      }
+    }
+    void prepare();
+    return () => {
+      active = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [data, hasProducts, layout, palette, request, selection]);
+
+  async function shareImage() {
+    if (!card?.canShare || sharing) return;
+    setShareError("");
+    setSharing(true);
+    try {
+      await navigator.share({ files: [card.file] });
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === "AbortError")) {
+        setShareError("Couldn't share the image. You can still download it.");
+      }
+    } finally {
+      setSharing(false);
+    }
+  }
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby="routine-share-title"
+      onCancel={(event) => { event.preventDefault(); onClose(); }}
+      className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-xl rounded-2xl border border-zinc-200 bg-white p-0 text-zinc-950 shadow-xl backdrop:bg-black/40"
+    >
+      <div className="flex flex-col gap-4 p-4 sm:p-5">
+        <div className="flex items-center justify-between gap-3">
+          <h2 id="routine-share-title" className="text-xl font-bold tracking-tight">Share routine</h2>
+          <button type="button" aria-label="Close share panel" onClick={onClose} className="grid size-11 shrink-0 place-items-center rounded-lg hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-[#0e4b84]">
+            <X size={19} aria-hidden="true" />
+          </button>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2.5fr)]">
+          <Selector title="Palette" labels={routineCardPalettes} value={palette} onChange={setPalette} columns="grid-cols-2" />
+          <Selector title="Layout" labels={routineCardLayouts} value={layout} onChange={setLayout} columns="grid-cols-2 sm:grid-cols-4" />
+        </div>
+
+        <div
+          ref={preview}
+          role="region"
+          aria-label="Routine card preview"
+          aria-busy={hasProducts && !card && !hasError}
+          tabIndex={0}
+          className="max-h-[44dvh] overflow-auto rounded-lg border border-zinc-200 bg-zinc-100 focus-visible:outline-2 focus-visible:outline-[#0e4b84]"
+        >
+          {card ? (
+            // The preview displays the actual exported PNG at the available panel width.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={card.url} alt={`${data.title}, ${routineCardLayouts[layout]}, ${productCount} products`} className="mx-auto block h-auto w-full max-w-[640px]" />
+          ) : (
+            <div className="grid min-h-28 place-content-center gap-2 p-4 text-center text-sm text-zinc-600">
+              <p role="status">{!hasProducts ? "This routine has no products to share." : hasError ? "Couldn't prepare the image." : "Preparing image…"}</p>
+              {hasError && <Button variant="outline" onClick={() => { imageCache.current = null; setAttempt(attempt + 1); }}>Try again</Button>}
+            </div>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-start gap-2">
+          {card ? (
+            <Button asChild variant="secondary" className="min-h-11">
+              <a href={card.url} download={card.file.name}><Download aria-hidden="true" /> Download image</a>
+            </Button>
+          ) : (
+            <Button disabled variant="secondary" className="min-h-11"><Download aria-hidden="true" /> Download image</Button>
+          )}
+          {card?.canShare && (
+            <Button variant="outline" onClick={shareImage} disabled={sharing} className="min-h-11">
+              <Share2 aria-hidden="true" /> Share image
+            </Button>
+          )}
+          <RoutineShareLink routineId={routineId} compact />
+        </div>
+        {shareError && <p role="status" className="text-sm text-zinc-600">{shareError}</p>}
+      </div>
+    </dialog>
+  );
+}
+
+export default function RoutineSharePanel({ routineId, data }: { routineId: string; data: RoutineCardData }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button variant="outline" onClick={() => setOpen(true)} aria-haspopup="dialog" className="min-h-11 bg-white">
+        <Share2 aria-hidden="true" /> Share routine
+      </Button>
+      {open && <ShareDialog routineId={routineId} data={data} onClose={() => setOpen(false)} />}
+    </>
+  );
+}

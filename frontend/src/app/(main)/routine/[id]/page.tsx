@@ -1,5 +1,6 @@
 import { savedRoutineItemDetails } from "@/lib/savedRoutineItem";
 import { summarizeRoutinePrices } from "@/lib/routinePricing";
+import { buildRoutineCardData } from "@/lib/routineCardData";
 import { currencyForRegion } from "@/lib/region";
 import { getRequestRegion } from "@/lib/region.server";
 import Link from "next/link";
@@ -18,7 +19,7 @@ import DeleteRoutineButton from "@/components/routine/DeleteRoutineButton";
 import RoutineDetailsEditor from "@/components/routine/RoutineDetailsEditor";
 import RoutineUsageSection from "@/components/routine/RoutineUsageSection";
 import { skinTypeLabel } from "@/lib/routineSkinTypeTags";
-import RoutineShareLink from "@/components/routine/RoutineShareLink";
+import RoutineSharePanel from "@/components/routine/RoutineSharePanel";
 import { getEffectiveUser } from "@/lib/auth";
 import { headers } from "next/headers";
 import { Metadata } from "next";
@@ -134,6 +135,12 @@ export default async function ViewRoutine({ params }: RoutineProps) {
     .filter((product) => getDisplayPrice(product.id) !== null).length;
   const missingPriceCount = totalItems - pricedItems;
   const authorName = routineData.author?.name || "Clearup User";
+  const shareCard = buildRoutineCardData({
+    title: routineData.name,
+    author: routineData.author?.name ?? null,
+    skinTypes: routineData.skinTypeTags.map(skinTypeLabel),
+    currency,
+  }, finalRoutine.flatMap((slot) => slot.products), getDisplayPrice);
   const description = routineData.description?.trim();
 
   return (
@@ -198,7 +205,7 @@ export default async function ViewRoutine({ params }: RoutineProps) {
               </p>
             )}
             <div className="mt-4 flex items-start gap-2">
-              <RoutineShareLink routineId={id} compact />
+              <RoutineSharePanel routineId={id} data={shareCard} />
               {canEditRoutine && <DeleteRoutineButton routineId={routineData.id} />}
             </div>
           </aside>

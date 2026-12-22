@@ -93,6 +93,8 @@ Deliver custom-product support in the application and US offer coverage in the s
 
 ### 3. Ship the export experience
 
+Latest priority: image export comes first. Use the [routine image plan and preview reference](./todo/routine-image-export.md) for review; the older Markdown-first ordering below is superseded. Keep PNG and Markdown in separate PRs within the same growth release.
+
 Updated December 12: custom products and the submission queue are available. Start sharing with **`feat: export routines as Reddit Markdown`**, covering guest drafts and saved routines. Follow the [concrete Markdown PR plan](./todo/reddit-markdown-export.md) for its output contract, files, acceptance checks, and analytics capability check. Then deliver PNG routine cards in a separate PR, proving retailer-image rendering on physical phones first. Both formats remain part of the same growth release; Markdown can ship independently. Copy to builder follows, then the small Reddit pilot. Amazon link curation continues in parallel and does not block sharing.
 
 - Start with a “Copy as Reddit Markdown” action and exact text preview on the guest builder and viewable saved routines, including an editable title, explicit currency, optional Clearup link, clipboard feedback, and manual-copy fallback. Add PNG download and optional tags in the subsequent PNG PR. Saving/publishing remains a separate account action. Export must not clear the draft or create a database routine.
