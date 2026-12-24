@@ -1,8 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
-import { formatPriceRangeLabel } from "@/lib/priceRange";
+import {
+  formatPriceRangeLabel,
+  parseMaxSliderValue,
+  parseMinSliderValue,
+} from "@/lib/priceRange";
 
 interface PriceRangeFilterProps {
   idPrefix: string;
@@ -28,6 +33,18 @@ export default function PriceRangeFilter({
   currencyPrefix = "$",
 }: PriceRangeFilterProps) {
   const isCompact = size === "compact";
+  // Preserve intermediate text (including empty) instead of rewriting each keystroke.
+  const [draft, setDraft] = useState<{ field: "from" | "to"; text: string } | null>(null);
+
+  function updateMinimum(raw: string) {
+    const minimum = parseMinSliderValue(raw, sliderMax);
+    onChange([Math.min(minimum, value[1]), value[1]]);
+  }
+
+  function updateMaximum(raw: string) {
+    const maximum = parseMaxSliderValue(raw, sliderMax);
+    onChange([value[0], Math.max(maximum, value[0])]);
+  }
 
   return (
     <div className={isCompact ? "w-full" : "max-w-md"}>
@@ -73,12 +90,22 @@ export default function PriceRangeFilter({
               id={`${idPrefix}-from`}
               type="text"
               inputMode="numeric"
-              value={value[0]}
+              value={draft?.field === "from" ? draft.text : value[0]}
+              onFocus={() => setDraft({ field: "from", text: String(value[0]) })}
               onChange={(e) => {
                 const raw = e.target.value.replace(/[^0-9]/g, "");
-                const next = raw === "" ? 0 : Number(raw);
-                const clamped = Math.min(Math.max(0, next), sliderMax);
-                onChange([Math.min(clamped, value[1]), value[1]]);
+                setDraft({ field: "from", text: raw });
+                if (raw !== "") updateMinimum(raw);
+              }}
+              onBlur={(e) => {
+                updateMinimum(e.currentTarget.value);
+                setDraft(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  e.currentTarget.blur();
+                }
               }}
               className={isCompact ? "mt-0 w-full min-w-0 pl-6" : "mt-0 w-24 pl-6"}
             />
@@ -99,14 +126,22 @@ export default function PriceRangeFilter({
               id={`${idPrefix}-to`}
               type="text"
               inputMode="numeric"
-              value={
-                value[1] >= sliderMax ? `${sliderMax}+` : value[1]
-              }
+              value={draft?.field === "to" ? draft.text : value[1]}
+              onFocus={() => setDraft({ field: "to", text: String(value[1]) })}
               onChange={(e) => {
                 const raw = e.target.value.replace(/[^0-9]/g, "");
-                const next = raw === "" ? sliderMax : Number(raw);
-                const clamped = Math.min(Math.max(0, next), sliderMax);
-                onChange([value[0], Math.max(clamped, value[0])]);
+                setDraft({ field: "to", text: raw });
+                if (raw !== "") updateMaximum(raw);
+              }}
+              onBlur={(e) => {
+                updateMaximum(e.currentTarget.value);
+                setDraft(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  e.currentTarget.blur();
+                }
               }}
               className={isCompact ? "mt-0 w-full min-w-0 pl-6" : "mt-0 w-24 pl-6"}
             />
