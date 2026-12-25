@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { authClient } from "@/lib/auth-client";
-import { captureAnalytics, syncAnalyticsIdentity } from "@/lib/analytics";
-import { useRegion } from "@/components/RegionProvider";
+import { captureAnalytics } from "@/lib/analytics";
+import { useAnalyticsViewer } from "@/components/AnalyticsTracker";
 import { useRouter } from "next/navigation";
 import DeleteRoutineModal from "@/components/routine/DeleteRoutineModal";
 import { Copy, Ellipsis, Trash2 } from "lucide-react";
@@ -25,23 +24,20 @@ export default function RoutineActions({ routine, canDelete, isFeatured, feature
   const [confirmCopy, setConfirmCopy] = useState(false);
   const [copyError, setCopyError] = useState("");
   const router = useRouter();
-  const region = useRegion();
-  const { data: session, isPending, error } = authClient.useSession();
-  const userId = session?.user.id ?? null;
+  const viewer = useAnalyticsViewer();
   const lastViewedId = useRef<number | null>(null);
   const productCount = routine.products?.length ?? 0;
-  const relationship = userId === routine.userId ? "own" : "other";
+  const relationship = viewer?.userId === routine.userId ? "own" : "other";
 
   useEffect(() => {
-    if (isPending || error || lastViewedId.current === routine.id) return;
-    if (!syncAnalyticsIdentity(region, userId)) return;
+    if (!viewer || lastViewedId.current === routine.id) return;
     lastViewedId.current = routine.id;
     captureAnalytics("routine_viewed", {
       surface: "routine", product_count: productCount, routine_relationship: relationship,
       is_featured: isFeatured,
       ...(isFeatured && featuredTitle ? { routine_title: featuredTitle } : {}),
     });
-  }, [isPending, error, region, userId, routine.id, productCount, relationship, isFeatured, featuredTitle]);
+  }, [viewer, routine.id, productCount, relationship, isFeatured, featuredTitle]);
 
   function copy(replace: boolean) {
     setCopyError("");
@@ -51,9 +47,11 @@ export default function RoutineActions({ routine, canDelete, isFeatured, feature
         return;
       }
       copyRoutineToBuilder(routine);
-      captureAnalytics("routine_copied_to_builder", {
-        surface: "routine", product_count: productCount, routine_relationship: relationship,
-      });
+      if (viewer) {
+        captureAnalytics("routine_copied_to_builder", {
+          surface: "routine", product_count: productCount, routine_relationship: relationship,
+        });
+      }
       setConfirmCopy(false);
       router.push("/builder");
     } catch (error) {

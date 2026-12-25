@@ -99,7 +99,23 @@ export function sanitizeAnalyticsEvent(event: CaptureResult | null): CaptureResu
   return { uuid: event.uuid, event: event.event, timestamp: event.timestamp, properties };
 }
 
-let context: { region: Region; auth_state: "guest" | "authenticated" } | null = null;
+let context: { region: Region; userId: string | null } | null = null;
+const contextListeners = new Set<() => void>();
+
+export function getAnalyticsViewer() {
+  return context;
+}
+
+export function subscribeAnalyticsViewer(listener: () => void) {
+  contextListeners.add(listener);
+  return () => { contextListeners.delete(listener); };
+}
+
+function setAnalyticsViewer(viewer: typeof context) {
+  if (context?.userId === viewer?.userId && context?.region === viewer?.region) return;
+  context = viewer;
+  for (const listener of contextListeners) listener();
+}
 const queueBeforeSession = new Set<AnalyticsEvent>([
   "product_added", "signup_completed", "catalog_search_empty", "routine_link_copied",
 ]);
@@ -120,7 +136,7 @@ export function setAnalyticsConsent(granted: boolean): boolean {
       if (posthog.has_opted_out_capturing()) posthog.reset(true);
       posthog.opt_in_capturing({ captureEventName: false });
     } else {
-      context = null;
+      setAnalyticsViewer(null);
       pendingEvents.length = 0;
       posthog.opt_out_capturing();
     }
@@ -132,13 +148,13 @@ export function setAnalyticsConsent(granted: boolean): boolean {
 }
 
 export function pauseAnalytics(): void {
-  context = null;
+  setAnalyticsViewer(null);
   if (!analyticsConsentGranted()) pendingEvents.length = 0;
 }
 
 export function syncAnalyticsIdentity(region: Region, userId: string | null): boolean {
   if (!analyticsConsentGranted()) {
-    context = null;
+    setAnalyticsViewer(null);
     return false;
   }
   try {
@@ -149,14 +165,14 @@ export function syncAnalyticsIdentity(region: Region, userId: string | null): bo
       if (hadExplicitConsent) posthog.opt_in_capturing({ captureEventName: false });
     }
     if (userId && posthog.get_distinct_id() !== userId) posthog.identify(userId);
-    context = { region, auth_state: userId ? "authenticated" : "guest" };
+    setAnalyticsViewer({ region, userId });
     // Early actions can complete before the initial session lookup.
     for (const { event, properties } of pendingEvents.splice(0)) {
       captureAnalytics(event, properties);
     }
     return true;
   } catch {
-    context = null;
+    setAnalyticsViewer(null);
     return false;
   }
 }
@@ -170,7 +186,12 @@ export function captureAnalytics(event: AnalyticsEvent, properties: AnalyticsPro
     return;
   }
   try {
-    posthog.capture(event, { ...properties, ...context, event_version: 1 });
+    posthog.capture(event, {
+      ...properties,
+      region: context.region,
+      auth_state: context.userId ? "authenticated" : "guest",
+      event_version: 1,
+    });
   } catch {
     // Analytics must never interrupt saving, sharing, or navigation.
   }

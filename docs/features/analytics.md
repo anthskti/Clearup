@@ -38,7 +38,7 @@ These paths are relative to the repository root. Status describes each batch, so
 
 ## Tracking behavior
 
-`src/instrumentation-client.ts` initializes the SDK once. `src/lib/analytics.ts` owns the environment gate, identity handling, allowed events and properties, and the send-boundary filter. `AnalyticsTracker` records navigation after auth settles; query-only filter changes and React effect replays do not add pageviews. Public detail paths use templates with identifiers removed; account/admin/auth/unknown routes are excluded.
+`src/instrumentation-client.ts` initializes the SDK once. `src/lib/analytics.ts` owns the environment gate, identity handling, allowed events and properties, and the send-boundary filter. `AnalyticsTracker` synchronizes identity after auth settles. Product and routine views wait for the tracker to be ready. Query-only filter changes and React effect replays do not add pageviews. Public detail paths use templates with identifiers removed; account/admin/auth/unknown routes are excluded.
 
 PostHog keeps its analytics identity in memory. Guests can be linked across in-app navigation, and a full page reload starts a new guest identity. Signed-in sessions use the internal account ID for retention metrics, and sign-out or account switching resets the SDK identity. When PostHog is enabled, collection starts on by default and visitors can turn it off in **Your Privacy Choices** on `/privacy`. PostHog stores that choice in the browser's local storage, separate from the builder draft. Turning collection off prevents new events from being captured. Requests already queued or in flight can still finish. Automatic interactions, replay, heatmaps, web vitals, exceptions, campaign capture, and referrer capture remain disabled.
 

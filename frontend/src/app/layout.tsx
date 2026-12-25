@@ -40,10 +40,11 @@ export default async function RootLayout({
       <body className="min-full antialiased">
         <RegionProvider region={region}>
           <UserActivityTracker />
-          <AnalyticsTracker />
-          <main className="flex flex-col min-h-screen bg-[#F8F8F8]">
-            <div className="flex flex-col flex-1 text-black">{children}</div>
-          </main>
+          <AnalyticsTracker>
+            <main className="flex flex-col min-h-screen bg-[#F8F8F8]">
+              <div className="flex flex-col flex-1 text-black">{children}</div>
+            </main>
+          </AnalyticsTracker>
         </RegionProvider>
         <Analytics />
         <SpeedInsights />

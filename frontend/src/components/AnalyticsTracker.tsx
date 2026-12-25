@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import {
@@ -8,18 +8,33 @@ import {
   analyticsConsentGranted,
   analyticsPath,
   captureAnalytics,
+  getAnalyticsViewer,
   pauseAnalytics,
+  subscribeAnalyticsViewer,
   syncAnalyticsIdentity,
 } from "@/lib/analytics";
 import { useRegion } from "@/components/RegionProvider";
 
-export default function AnalyticsTracker() {
+const AnalyticsViewerContext = createContext<{ userId: string | null } | null>(null);
+
+export function useAnalyticsViewer() {
+  return useContext(AnalyticsViewerContext);
+}
+
+export default function AnalyticsTracker({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const region = useRegion();
   const { data: session, isPending, error } = authClient.useSession();
   const userId = session?.user.id ?? null;
   const lastPath = useRef<string | null>(null);
   const [consentRevision, setConsentRevision] = useState(0);
+  const syncedViewer = useSyncExternalStore(subscribeAnalyticsViewer, getAnalyticsViewer, () => null);
+  // Treat the previous viewer as unavailable as soon as auth or region changes.
+  const viewer = !isPending && !error
+    && syncedViewer?.userId === userId
+    && syncedViewer.region === region
+    ? syncedViewer
+    : null;
 
   useEffect(() => {
     const handleConsentChange = () => setConsentRevision((revision) => revision + 1);
@@ -44,14 +59,17 @@ export default function AnalyticsTracker() {
       pauseAnalytics();
       return;
     }
-    if (!syncAnalyticsIdentity(region, userId)) return;
-    if (lastPath.current === pathname) return;
+    syncAnalyticsIdentity(region, userId);
+  }, [pathname, region, userId, isPending, error, consentRevision]);
+
+  useEffect(() => {
+    if (!viewer || lastPath.current === pathname) return;
     lastPath.current = pathname;
     const path = analyticsPath(pathname);
     if (!path) return;
     captureAnalytics("$pageview", { $pathname: path, $current_url: window.location.origin + path });
     if (path === "/builder") captureAnalytics("builder_entered", { surface: "builder" });
-  }, [pathname, region, userId, isPending, error, consentRevision]);
+  }, [pathname, viewer]);
 
-  return null;
+  return <AnalyticsViewerContext value={viewer}>{children}</AnalyticsViewerContext>;
 }

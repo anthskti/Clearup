@@ -102,25 +102,35 @@ test("identity changes reset accounts, and a capture failure does not escape", (
         if (event === "product_added") calls.push(event + ":" + properties.auth_state);
         else throw new Error("blocked");
       };
-      const { syncAnalyticsIdentity, captureAnalytics } = await import("./src/lib/analytics.ts");
+      const {
+        syncAnalyticsIdentity, captureAnalytics, getAnalyticsViewer, pauseAnalytics, subscribeAnalyticsViewer,
+      } = await import("./src/lib/analytics.ts");
+      const viewers = [];
+      const unsubscribe = subscribeAnalyticsViewer(() => {
+        const viewer = getAnalyticsViewer();
+        viewers.push(viewer ? [viewer.userId, viewer.region, userId] : null);
+      });
       captureAnalytics("product_added", { item_kind: "catalog" });
       syncAnalyticsIdentity("CA", null);
       syncAnalyticsIdentity("CA", null);
       syncAnalyticsIdentity("CA", "first");
       syncAnalyticsIdentity("CA", "first");
+      pauseAnalytics();
       syncAnalyticsIdentity("US", "second");
       captureAnalytics("routine_created", { product_count: 1 });
       syncAnalyticsIdentity("US", null);
-      console.log(JSON.stringify(calls));`],
+      unsubscribe();
+      console.log(JSON.stringify({ calls, viewers }));`],
     cwd: import.meta.dir + "/..",
     env: { ...process.env, NODE_ENV: "development",
       NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: "test-token",
       NEXT_PUBLIC_POSTHOG_HOST: "https://us.i.posthog.com" },
   });
   expect(result.exitCode).toBe(0);
-  expect(JSON.parse(result.stdout.toString())).toEqual([
-    "product_added:guest", "identify:first", "reset", "identify:second", "reset",
-  ]);
+  expect(JSON.parse(result.stdout.toString())).toEqual({
+    calls: ["product_added:guest", "identify:first", "reset", "identify:second", "reset"],
+    viewers: [[null, "CA", null], ["first", "CA", "first"], null, ["second", "US", "second"], [null, "US", null]],
+  });
 });
 
 test("verification resends reuse the pending signup ID until verification consumes it", () => {
