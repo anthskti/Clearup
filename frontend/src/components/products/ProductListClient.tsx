@@ -1,7 +1,7 @@
 "use client";
 
 import { useRegion } from "@/components/RegionProvider";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import ProductImage from "@/components/ui/ProductImage";
 import Link from "next/link";
 import { LoaderCircle, Search, SlidersHorizontal, X } from "lucide-react";
@@ -32,6 +32,7 @@ import {
 } from "@/hooks/useProductCatalog";
 import { PRODUCT_PRICE_SLIDER_MAX } from "@/constants/productFilters";
 import { formatPriceRangeLabel } from "@/lib/priceRange";
+import { captureAnalytics } from "@/lib/analytics";
 import {
   EMPTY_PRODUCT_LIST_FILTERS,
   setProductPriceRange,
@@ -111,6 +112,7 @@ export default function ProductListClient({
     clearFilters,
     totalCount,
     isNavigating,
+    isResultCurrent,
     page,
     goToPage,
     error,
@@ -133,6 +135,22 @@ export default function ProductListClient({
     filters.minPrice,
     filters.maxPrice,
   ]);
+  const lastEmptySearch = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (isNavigating || !isResultCurrent || catalogError) return;
+    if (!initialSearch.trim() || initialTotal !== 0) {
+      lastEmptySearch.current = null;
+      return;
+    }
+
+    if (lastEmptySearch.current === resultQuery) return;
+    lastEmptySearch.current = resultQuery;
+    captureAnalytics("catalog_search_empty", {
+      surface: "catalog",
+      ...(scope.type === "category" ? { active_category: scope.slug } : {}),
+    });
+  }, [catalogError, initialSearch, initialTotal, isNavigating, isResultCurrent, resultQuery, scope]);
 
   const productKey = products.map((product) => product.id).join(",");
   const region = useRegion();

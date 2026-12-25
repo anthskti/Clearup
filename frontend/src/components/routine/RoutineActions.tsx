@@ -16,9 +16,11 @@ import type { RoutineWithProducts } from "@/types/routine";
 interface Props {
   routine: Pick<RoutineWithProducts, "id" | "userId" | "name" | "description" | "skinTypeTags" | "products">;
   canDelete: boolean;
+  isFeatured: boolean;
+  featuredTitle?: string;
 }
 
-export default function RoutineActions({ routine, canDelete }: Props) {
+export default function RoutineActions({ routine, canDelete, isFeatured, featuredTitle }: Props) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [confirmCopy, setConfirmCopy] = useState(false);
   const [copyError, setCopyError] = useState("");
@@ -36,8 +38,10 @@ export default function RoutineActions({ routine, canDelete }: Props) {
     lastViewedId.current = routine.id;
     captureAnalytics("routine_viewed", {
       surface: "routine", product_count: productCount, routine_relationship: relationship,
+      is_featured: isFeatured,
+      ...(isFeatured && featuredTitle ? { routine_title: featuredTitle } : {}),
     });
-  }, [isPending, error, region, userId, routine.id, productCount, relationship]);
+  }, [isPending, error, region, userId, routine.id, productCount, relationship, isFeatured, featuredTitle]);
 
   function copy(replace: boolean) {
     setCopyError("");

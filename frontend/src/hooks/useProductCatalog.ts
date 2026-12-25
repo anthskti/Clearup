@@ -281,6 +281,7 @@ export function useProductCatalog({
     isFiltered,
     totalCount,
     isNavigating,
+    isResultCurrent: resultIdentity === committedIdentity,
     page,
     goToPage,
     error,

@@ -3,12 +3,13 @@ import { summarizeRoutinePrices } from "@/lib/routinePricing";
 import { buildRoutineCardData } from "@/lib/routineCardData";
 import { currencyForRegion } from "@/lib/region";
 import { getRequestRegion } from "@/lib/region.server";
+import { analyticsEnabled } from "@/lib/analytics-config";
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import ProductImage from "@/components/ui/ProductImage";
 import { Button } from "@/components/ui/button";
 import ProceduralWave from "@/components/themes/ProceduralWave";
-import { getRoutineById, getRoutineWithProducts } from "@/lib/routines";
+import { getPublicFeaturedRoutines, getRoutineById, getRoutineWithProducts } from "@/lib/routines";
 import {
   getMerchantOffersByProductIds,
   pickLowestPriceOffer,
@@ -88,10 +89,11 @@ export default async function ViewRoutine({ params }: RoutineProps) {
       ?.map((rp) => rp.product?.id)
       .filter((id): id is number => typeof id === "number" && id > 0) ?? [];
   const region = await getRequestRegion();
-  const offersByProductId = await getMerchantOffersByProductIds(
-    productIds,
-    region,
-  );
+  const [featuredRoutines, offersByProductId] = await Promise.all([
+    analyticsEnabled ? getPublicFeaturedRoutines(region).catch(() => []) : Promise.resolve([]),
+    getMerchantOffersByProductIds(productIds, region),
+  ]);
+  const featuredRoutine = featuredRoutines.find((featured) => featured.routineId === routineData.id);
 
   const canEditRoutine =
     effectiveUser?.id === routineData.userId || effectiveUser?.role === "admin";
@@ -206,8 +208,8 @@ export default async function ViewRoutine({ params }: RoutineProps) {
               </p>
             )}
             <div className="mt-4 flex items-start gap-2">
-              <RoutineSharePanel routineId={id} data={shareCard} />
-              <RoutineActions routine={{ id: routineData.id, userId: routineData.userId, name: routineData.name, description: routineData.description, skinTypeTags: routineData.skinTypeTags, products: routineProducts }} canDelete={canEditRoutine} />
+              <RoutineSharePanel routineId={id} data={shareCard} isOwnRoutine={effectiveUser?.id === routineData.userId} />
+              <RoutineActions routine={{ id: routineData.id, userId: routineData.userId, name: routineData.name, description: routineData.description, skinTypeTags: routineData.skinTypeTags, products: routineProducts }} canDelete={canEditRoutine} isFeatured={Boolean(featuredRoutine)} featuredTitle={featuredRoutine?.name} />
             </div>
           </aside>
         </header>
@@ -351,7 +353,9 @@ export default async function ViewRoutine({ params }: RoutineProps) {
                                   </span>
                                   {merchantHref ? (
                                     <MerchantLink
-                                      surface="routine"
+                                      surface="routine_page"
+                                      merchantName={merchantName}
+                                      currency={currency}
                                       href={merchantHref}
                                       target="_blank"
                                       rel="noopener noreferrer"
@@ -404,7 +408,9 @@ export default async function ViewRoutine({ params }: RoutineProps) {
                               {merchantHref && (
                                 <Button asChild variant="secondary" size="sm">
                                   <MerchantLink
-                                    surface="routine"
+                                    surface="routine_page"
+                                    merchantName={merchantName}
+                                    currency={currency}
                                     href={merchantHref}
                                     target="_blank"
                                     rel="noopener noreferrer"

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { InfoArticle } from "@/components/info/InfoArticle";
+import AnalyticsConsentControl from "@/components/AnalyticsConsentControl";
 import { SUPPORT_EMAIL, SUPPORT_MAILTO } from "@/constants/mail";
 
 export const metadata: Metadata = {
@@ -14,6 +15,7 @@ const sections = [
   { id: "public-content", title: "Public routines" },
   { id: "profile-photos", title: "Profile photos" },
   { id: "service-providers", title: "Service providers" },
+  { id: "your-privacy-choices", title: "Your Privacy Choices" },
   { id: "retention-and-security", title: "Retention and security" },
   { id: "your-account-and-choices", title: "Your account and choices" },
 ];
@@ -125,6 +127,25 @@ export default function PrivacyPage() {
             <a href="https://vercel.com/docs/speed-insights/privacy-policy">Speed Insights privacy information</a>.
           </li>
         </ul>
+      </section>
+      <section id="your-privacy-choices">
+        <h2>Your Privacy Choices</h2>
+        <p>
+          Clearup uses PostHog for limited product analytics in development
+          builds. Product analytics is not currently enabled for production
+          visitors. When enabled, it records filtered events about public page
+          visits and product use, such as routine actions and product views. It
+          does not record form contents or routine notes. Events from signed-in
+          sessions are linked to a Clearup account ID.
+        </p>
+        <p>
+          You can turn product analytics off below. Your choice is saved in this
+          browser&apos;s local storage. Turning it off stops future PostHog
+          collection from this browser; an event already in flight or queued
+          before the change may still be sent. Turning it back on resumes
+          collection.
+        </p>
+        <AnalyticsConsentControl />
       </section>
       <section id="retention-and-security">
         <h2>Retention and security</h2>

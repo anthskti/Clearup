@@ -14,11 +14,11 @@ import PasswordRequirements, {
 } from "@/components/auth/PasswordRequirements";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
+import { discardEmailSignupEvent, emailVerificationCallbackUrl, prepareEmailSignupEvent } from "@/lib/emailSignupAnalytics";
 
 function RegisterForm() {
   const router = useRouter();
   const returnToBuilder = useSearchParams().get("next") === "builder";
-  const nextQuery = returnToBuilder ? "&next=builder" : "";
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -35,20 +35,26 @@ function RegisterForm() {
     setLoading(true);
     setError("");
 
+    const signupEventId = prepareEmailSignupEvent();
     try {
       const { error } = await authClient.signUp.email({
         email: email.trim(),
         password,
         name: name.trim(),
-        callbackURL: `${window.location.origin}/verify-email?verified=1${nextQuery}`,
+        callbackURL: emailVerificationCallbackUrl(window.location.origin, returnToBuilder, signupEventId),
       });
       if (error) {
+        discardEmailSignupEvent(signupEventId);
         setError(error.message || "We couldn’t create your account. Please try again.");
         return;
       }
       setCreated(true);
-      router.replace(`/verify-email?email=${encodeURIComponent(email.trim())}${nextQuery}`);
+      const verificationParams = new URLSearchParams({ email: email.trim() });
+      if (signupEventId) verificationParams.set("signup_event_id", signupEventId);
+      if (returnToBuilder) verificationParams.set("next", "builder");
+      router.replace(`/verify-email?${verificationParams}`);
     } catch {
+      discardEmailSignupEvent(signupEventId);
       setError("We couldn’t create your account. Check your connection and try again.");
     } finally {
       submitting.current = false;

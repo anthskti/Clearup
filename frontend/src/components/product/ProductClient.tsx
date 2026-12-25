@@ -280,7 +280,9 @@ export default function ProductClient({
                       </td>
                       <td className="px-1 py-4 text-right sm:px-4">
                         <MerchantLink
-                          surface="product"
+                          surface="product_page"
+                          merchantName={merchant.merchant?.name}
+                          currency={REGION_CONFIG[region].currency}
                           href={merchant.website}
                           className="inline-flex min-h-11 items-center justify-end gap-1 text-xs font-semibold text-blue-700 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
                           rel="noopener noreferrer"

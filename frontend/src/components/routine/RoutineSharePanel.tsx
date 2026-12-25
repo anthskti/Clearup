@@ -51,7 +51,7 @@ function Selector<T extends string>({ title, labels, value, onChange, columns }:
 
 type PreparedCard = { source: RoutineCardData; key: string; url: string; file: File; canShare: boolean };
 
-function ShareDialog({ routineId, data, onClose }: { routineId: string; data: RoutineCardData; onClose: () => void }) {
+function ShareDialog({ routineId, data, isOwnRoutine, onClose }: { routineId: string; data: RoutineCardData; isOwnRoutine: boolean; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const preview = useRef<HTMLDivElement>(null);
   const imageCache = useRef<Promise<Awaited<ReturnType<typeof prepareRoutineCardImages>>> | null>(null);
@@ -133,6 +133,7 @@ function ShareDialog({ routineId, data, onClose }: { routineId: string; data: Ro
       await navigator.share({ files: [card.file] });
       captureAnalytics("routine_exported_png", {
         surface: "routine", format: "png", export_method: "share", product_count: productCount,
+        layout_mode: layout === "compact" && data.am.length > 0 && data.pm.length > 0 ? "2-col" : "1-col",
       });
     } catch (error) {
       if (!(error instanceof DOMException && error.name === "AbortError")) {
@@ -207,6 +208,7 @@ function ShareDialog({ routineId, data, onClose }: { routineId: string; data: Ro
             <Button asChild variant="secondary" className={downloadButtonStyle}>
               <a href={card.url} download={card.file.name} onClick={() => captureAnalytics("routine_exported_png", {
                 surface: "routine", format: "png", export_method: "download", product_count: productCount,
+                layout_mode: layout === "compact" && data.am.length > 0 && data.pm.length > 0 ? "2-col" : "1-col",
               })}><Download aria-hidden="true" /> Download image</a>
             </Button>
           ) : (
@@ -217,7 +219,7 @@ function ShareDialog({ routineId, data, onClose }: { routineId: string; data: Ro
               <Share2 aria-hidden="true" /> Share image
             </Button>
           )}
-          <RoutineShareLink routineId={routineId} compact buttonClassName={shareButtonStyle} />
+          <RoutineShareLink routineId={routineId} compact isOwnRoutine={isOwnRoutine} buttonClassName={shareButtonStyle} />
         </div>
         {shareError && <p role="status" className="text-sm text-zinc-600">{shareError}</p>}
       </div>
@@ -225,14 +227,14 @@ function ShareDialog({ routineId, data, onClose }: { routineId: string; data: Ro
   );
 }
 
-export default function RoutineSharePanel({ routineId, data }: { routineId: string; data: RoutineCardData }) {
+export default function RoutineSharePanel({ routineId, data, isOwnRoutine }: { routineId: string; data: RoutineCardData; isOwnRoutine: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <Button variant="outline" onClick={() => setOpen(true)} aria-haspopup="dialog" className={shareButtonStyle}>
         <Share2 aria-hidden="true" /> Share routine
       </Button>
-      {open && <ShareDialog routineId={routineId} data={data} onClose={() => setOpen(false)} />}
+      {open && <ShareDialog routineId={routineId} data={data} isOwnRoutine={isOwnRoutine} onClose={() => setOpen(false)} />}
     </>
   );
 }

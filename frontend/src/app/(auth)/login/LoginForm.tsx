@@ -11,6 +11,7 @@ import AuthPage, {
 import PasswordInput from "@/components/auth/PasswordInput";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
+import { analyticsConsentGranted } from "@/lib/analytics";
 
 export default function LoginForm({ oauthRestriction, returnToBuilder }: { oauthRestriction: boolean; returnToBuilder: boolean }) {
   const router = useRouter();
@@ -67,17 +68,39 @@ export default function LoginForm({ oauthRestriction, returnToBuilder }: { oauth
     setNeedsVerification(false);
 
     try {
+      let signupEventId: string | null = null;
+      let canTrackSignup = false;
+      try {
+        if (analyticsConsentGranted()) {
+          signupEventId = crypto.randomUUID();
+          window.sessionStorage.setItem("clearup:pending-google-signup", signupEventId);
+          canTrackSignup = true;
+        }
+      } catch {
+        // OAuth can continue when browser storage is unavailable; signup attribution is skipped.
+      }
       const { data, error } = await authClient.signIn.social({
         provider: "google",
         callbackURL: `${window.location.origin}${destination}`,
+        ...(canTrackSignup && signupEventId && {
+          newUserCallbackURL: `${window.location.origin}/signup-complete?event_id=${signupEventId}${returnToBuilder ? "&next=builder" : ""}`,
+        }),
         errorCallbackURL: `${window.location.origin}/login${nextQuery ? `?${nextQuery}` : ""}`,
       });
       if (error || !data?.url) {
+        try {
+          if (signupEventId && window.sessionStorage.getItem("clearup:pending-google-signup") === signupEventId) {
+            window.sessionStorage.removeItem("clearup:pending-google-signup");
+          }
+        } catch {
+          // Ignore unavailable session storage.
+        }
         setGoogleError(error?.message || "Google sign-in couldn’t start. Please try again.");
         return;
       }
       window.location.href = data.url;
     } catch {
+      // No new-user callback is reached when OAuth fails to start.
       setGoogleError("Google sign-in couldn’t start. Check your connection and try again.");
     } finally {
       submitting.current = false;

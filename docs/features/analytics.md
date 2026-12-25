@@ -40,7 +40,7 @@ These paths are relative to the repository root. Status describes each batch, so
 
 `src/instrumentation-client.ts` initializes the SDK once. `src/lib/analytics.ts` owns the environment gate, identity handling, allowed events and properties, and the send-boundary filter. `AnalyticsTracker` records navigation after auth settles; query-only filter changes and React effect replays do not add pageviews. Public detail paths use templates with identifiers removed; account/admin/auth/unknown routes are excluded.
 
-Signed-in test sessions use the internal account ID, with no email or display name. Logout or account switching resets the previous identity. Local test identity persists in localStorage; unavailable storage or blocked analytics must not interrupt normal app actions. Automatic interactions, replay, heatmaps, web vitals, exceptions, campaign capture, and referrer capture remain disabled. Unapproved events, automatic person properties, and non-allowlisted properties are stripped before sending.
+PostHog keeps its analytics identity in memory. Guests can be linked across in-app navigation, and a full page reload starts a new guest identity. Signed-in sessions use the internal account ID for retention metrics, and sign-out or account switching resets the SDK identity. When PostHog is enabled, collection starts on by default and visitors can turn it off in **Your Privacy Choices** on `/privacy`. PostHog stores that choice in the browser's local storage, separate from the builder draft. Turning collection off prevents new events from being captured. Requests already queued or in flight can still finish. Automatic interactions, replay, heatmaps, web vitals, exceptions, campaign capture, and referrer capture remain disabled.
 
 | Event | Trigger |
 | --- | --- |
@@ -48,11 +48,15 @@ Signed-in test sessions use the internal account ID, with no email or display na
 | `builder_entered` | Eligible navigation into the builder. |
 | `product_added` | New catalog or custom product appears in the committed builder draft; initial hydration and copied drafts are excluded. |
 | `routine_created` | Server save succeeds; the same returned routine ID is counted once per builder mount. |
-| `routine_exported_png` | Prepared image download is handed to the browser, or native share resolves successfully. Canceled/failed shares and previews are excluded; this does not prove a save or post. |
-| `routine_viewed` | An existing routine's actions mount after auth resolves; includes own/other relationship without sending the routine ID. |
+| `routine_exported_png` | Prepared image download is handed to the browser, or native share resolves successfully. Includes product count and actual column layout. |
+| `routine_viewed` | An existing routine's actions mount after auth resolves. Includes own/other relationship and featured status. Only featured routines include their public editorial title. |
 | `routine_copied_to_builder` | Draft storage writes complete successfully, including confirmed replacement. |
-| `merchant_link_clicked` | Normal/keyboard or middle-click on a product/routine merchant link; tracking never blocks navigation. |
+| `merchant_link_clicked` | Normal/keyboard or middle-click on a product or routine merchant link. Includes merchant name, currency, and page surface. |
+| `product_viewed` | Product details mount after auth resolves. Includes the public product ID. |
+| `routine_link_copied` | The browser confirms a routine link was copied. Includes page surface and whether the visitor owns the routine. |
+| `catalog_search_empty` | The current catalog search completes successfully with zero results. Includes surface and selected category, when applicable. |
+| `signup_completed` | Email verification for a new registration or Better Auth's first-time Google signup callback completes. Includes only the provider as signup-specific data. |
 
-Events include version, selected region, guest/authenticated state, and relevant bounded properties such as surface, item kind, product count, export method, and own/other relationship. They exclude routine/product text, skin tags, notes, emails, raw detail IDs, URL query strings/fragments, and full referrers.
+Events include version, selected region, guest/authenticated state, and relevant properties such as surface, item kind, product count, export method, and own/other relationship. Search text, private routine titles, notes, emails, URL query strings, and full referrers are excluded.
 
 Verify with an unblocked normal browser against the intended test project. Automated browsers may be filtered by PostHog. The batch-one `clearup:posthog-test` trigger has been removed; use the real actions above. Do not enable production collection before reviewing consent, retention, the privacy policy, and environment-specific project configuration.

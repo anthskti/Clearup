@@ -1,14 +1,14 @@
 import posthog, { type CaptureResult } from "posthog-js";
+import { analyticsEnabled } from "@/lib/analytics-config";
 import type { Region } from "@/lib/region";
 
-// Production collection stays off until consent and rollout are agreed.
-export const analyticsEnabled = process.env.NODE_ENV === "development"
-  && Boolean(process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN && process.env.NEXT_PUBLIC_POSTHOG_HOST);
+export { analyticsEnabled } from "@/lib/analytics-config";
 
 type AnalyticsEvent = "$pageview" | "builder_entered" | "product_added" | "routine_created"
-  | "routine_exported_png" | "routine_viewed" | "routine_copied_to_builder" | "merchant_link_clicked" | "product_viewed";
+  | "routine_exported_png" | "routine_viewed" | "routine_copied_to_builder" | "merchant_link_clicked"
+  | "product_viewed" | "routine_link_copied" | "catalog_search_empty" | "signup_completed";
 
-export type AnalyticsSurface = "builder" | "routine" | "product";
+export type AnalyticsSurface = "builder" | "routine" | "product" | "catalog" | "routine_page" | "product_page";
 type AnalyticsProperties = {
   surface?: AnalyticsSurface;
   product_count?: number;
@@ -17,6 +17,14 @@ type AnalyticsProperties = {
   format?: "png";
   export_method?: "download" | "share";
   routine_relationship?: "own" | "other";
+  is_own_routine?: boolean;
+  is_featured?: boolean;
+  routine_title?: string;
+  merchant_name?: string;
+  currency?: "CAD" | "USD";
+  layout_mode?: "1-col" | "2-col";
+  active_category?: string;
+  auth_provider?: "email" | "google";
   $pathname?: string;
   $current_url?: string;
 };
@@ -24,6 +32,7 @@ type AnalyticsProperties = {
 const allowedEvents = new Set<string>([
   "$pageview", "$identify", "builder_entered", "product_added", "routine_created",
   "routine_exported_png", "routine_viewed", "routine_copied_to_builder", "merchant_link_clicked", "product_viewed",
+  "routine_link_copied", "catalog_search_empty", "signup_completed",
 ]);
 const allowedProperties = new Set([
   "token", // The SDK uses this public project token to route the event.
@@ -34,6 +43,15 @@ const allowedProperties = new Set([
   "$lib", "$lib_version", "$browser", "$browser_version", "$os", "$os_version",
   "$device_type", "$screen_height", "$screen_width", "$viewport_height", "$viewport_width",
 ]);
+
+const eventProperties: Partial<Record<AnalyticsEvent, readonly (keyof AnalyticsProperties)[]>> = {
+  routine_link_copied: ["is_own_routine"],
+  catalog_search_empty: ["active_category"],
+  signup_completed: ["auth_provider"],
+  merchant_link_clicked: ["merchant_name", "currency"],
+  routine_exported_png: ["layout_mode"],
+  routine_viewed: ["is_featured"],
+};
 
 export function analyticsPath(pathname: string): string | null {
   if (["/", "/builder", "/products", "/routines", "/about-clearup", "/faq", "/privacy", "/tos"].includes(pathname)) return pathname;
@@ -46,10 +64,18 @@ export function analyticsPath(pathname: string): string | null {
 
 export function sanitizeAnalyticsEvent(event: CaptureResult | null): CaptureResult | null {
   if (!event || !allowedEvents.has(event.event)) return null;
+  const extraProperties = eventProperties[event.event as AnalyticsEvent] ?? [];
   const properties = Object.fromEntries(Object.entries(event.properties).filter(([key, value]) =>
-    allowedProperties.has(key) && (typeof value === "string" || typeof value === "boolean"
+    (allowedProperties.has(key) || extraProperties.some((property) => property === key))
+      && (typeof value === "string" || typeof value === "boolean"
       || (typeof value === "number" && Number.isFinite(value))),
   ));
+  if (event.event === "routine_viewed" && properties.is_featured === true) {
+    const title = event.properties.routine_title;
+    if (typeof title === "string" && title.trim() && title.length <= 160) {
+      properties.routine_title = title;
+    }
+  }
   const productId = event.properties.product_id;
   if (event.event === "product_viewed") {
     if (typeof productId !== "number" || !Number.isSafeInteger(productId) || productId <= 0) return null;
@@ -74,22 +100,59 @@ export function sanitizeAnalyticsEvent(event: CaptureResult | null): CaptureResu
 }
 
 let context: { region: Region; auth_state: "guest" | "authenticated" } | null = null;
-const pendingProductAdds: AnalyticsProperties[] = [];
+const queueBeforeSession = new Set<AnalyticsEvent>([
+  "product_added", "signup_completed", "catalog_search_empty", "routine_link_copied",
+]);
+const pendingEvents: { event: AnalyticsEvent; properties: AnalyticsProperties }[] = [];
+
+export const analyticsConsentChangedEvent = "clearup:analytics-consent-changed";
+
+export function analyticsConsentGranted(): boolean {
+  return analyticsEnabled && !posthog.has_opted_out_capturing();
+}
+
+export function setAnalyticsConsent(granted: boolean): boolean {
+  if (!analyticsEnabled) return false;
+
+  try {
+    if (granted) {
+      // Drop any identity held from before a prior opt-out before collection resumes.
+      if (posthog.has_opted_out_capturing()) posthog.reset(true);
+      posthog.opt_in_capturing({ captureEventName: false });
+    } else {
+      context = null;
+      pendingEvents.length = 0;
+      posthog.opt_out_capturing();
+    }
+    if (typeof window !== "undefined") window.dispatchEvent(new Event(analyticsConsentChangedEvent));
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export function pauseAnalytics(): void {
   context = null;
+  if (!analyticsConsentGranted()) pendingEvents.length = 0;
 }
 
 export function syncAnalyticsIdentity(region: Region, userId: string | null): boolean {
-  if (!analyticsEnabled) return false;
+  if (!analyticsConsentGranted()) {
+    context = null;
+    return false;
+  }
   try {
     const previousUserId = posthog.get_property("$user_id");
-    if (previousUserId && previousUserId !== userId) posthog.reset(true);
+    if (previousUserId && previousUserId !== userId) {
+      const hadExplicitConsent = posthog.get_explicit_consent_status() === "granted";
+      posthog.reset(true);
+      if (hadExplicitConsent) posthog.opt_in_capturing({ captureEventName: false });
+    }
     if (userId && posthog.get_distinct_id() !== userId) posthog.identify(userId);
     context = { region, auth_state: userId ? "authenticated" : "guest" };
-    // A pending catalog add can commit before the session lookup completes.
-    for (const properties of pendingProductAdds.splice(0)) {
-      captureAnalytics("product_added", properties);
+    // Early actions can complete before the initial session lookup.
+    for (const { event, properties } of pendingEvents.splice(0)) {
+      captureAnalytics(event, properties);
     }
     return true;
   } catch {
@@ -99,10 +162,10 @@ export function syncAnalyticsIdentity(region: Region, userId: string | null): bo
 }
 
 export function captureAnalytics(event: AnalyticsEvent, properties: AnalyticsProperties = {}): void {
-  if (!analyticsEnabled) return;
+  if (!analyticsConsentGranted()) return;
   if (!context) {
-    if (event === "product_added" && pendingProductAdds.length < 50) {
-      pendingProductAdds.push(properties);
+    if (queueBeforeSession.has(event) && pendingEvents.length < 50) {
+      pendingEvents.push({ event, properties });
     }
     return;
   }

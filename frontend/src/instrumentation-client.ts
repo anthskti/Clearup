@@ -20,11 +20,17 @@ if (analyticsEnabled && projectToken && apiHost) {
     disable_surveys: true,
     person_profiles: "identified_only",
     // Local development only; keep returning test visits and login/logout linked correctly.
-    persistence: "localStorage",
+    // Keep identity and event properties in memory; only consent uses localStorage.
+    persistence: "memory",
+    opt_out_capturing_persistence_type: "localStorage",
+    respect_dnt: true,
     cross_subdomain_cookie: false,
     internal_or_test_user_hostname: null,
     save_referrer: false,
     save_campaign_params: false,
     before_send: sanitizeAnalyticsEvent,
+    // This app does not use remote flags or decide responses, which also avoids
+    // those background requests when a visitor has opted out.
+    advanced_disable_flags: true,
   });
 }

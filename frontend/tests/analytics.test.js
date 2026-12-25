@@ -47,6 +47,34 @@ test("unapproved automatic events and invalid pageviews are dropped", () => {
   expect(sanitizeAnalyticsEvent({ uuid: "test", event: "$pageview", properties: {} })).toBeNull();
 });
 
+test("analytics keeps supported event properties and excludes search text and private routine titles", () => {
+  function sanitize(event, properties) {
+    return sanitizeAnalyticsEvent({ uuid: "test", event, properties }).properties;
+  }
+
+  expect(sanitize("catalog_search_empty", {
+    query: "person@example.test", active_category: "serum", surface: "catalog",
+  })).toEqual({ active_category: "serum", surface: "catalog" });
+  expect(sanitize("routine_viewed", {
+    is_featured: false, routine_slug: "private", routine_title: "My draft",
+  })).toEqual({ is_featured: false });
+  expect(sanitize("routine_viewed", {
+    is_featured: true, routine_title: "Editorial routine",
+  })).toEqual({ is_featured: true, routine_title: "Editorial routine" });
+  expect(sanitize("routine_link_copied", {
+    surface: "routine_page", is_own_routine: false,
+  })).toEqual({ surface: "routine_page", is_own_routine: false });
+  expect(sanitize("merchant_link_clicked", {
+    merchant_name: "YesStyle", currency: "CAD", surface: "product_page",
+  })).toEqual({ merchant_name: "YesStyle", currency: "CAD", surface: "product_page" });
+  expect(sanitize("routine_exported_png", {
+    product_count: 3, layout_mode: "2-col",
+  })).toEqual({ product_count: 3, layout_mode: "2-col" });
+  expect(sanitize("signup_completed", {
+    auth_provider: "google", email: "person@example.test",
+  })).toEqual({ auth_provider: "google" });
+});
+
 test.each(["production", "development"])("%s skips SDK initialization when tracking is disabled or unconfigured", (environment) => {
   const result = Bun.spawnSync({
     cmd: [process.execPath, "--eval", `import posthog from "posthog-js";
@@ -93,4 +121,53 @@ test("identity changes reset accounts, and a capture failure does not escape", (
   expect(JSON.parse(result.stdout.toString())).toEqual([
     "product_added:guest", "identify:first", "reset", "identify:second", "reset",
   ]);
+});
+
+test("verification resends reuse the pending signup ID until verification consumes it", () => {
+  const result = Bun.spawnSync({
+    cmd: [process.execPath, "--eval", `import { strict as assert } from "node:assert";
+      import posthog from "posthog-js";
+      const storage = new Map();
+      globalThis.localStorage = {
+        getItem: (key) => storage.get(key) ?? null,
+        setItem: (key, value) => storage.set(key, value),
+        removeItem: (key) => storage.delete(key),
+      };
+      let optedOut = false;
+      const captures = [];
+      posthog.has_opted_out_capturing = () => optedOut;
+      posthog.capture = (event, properties) => captures.push([event, properties.auth_provider]);
+      const { syncAnalyticsIdentity } = await import("./src/lib/analytics.ts");
+      const { prepareEmailSignupEvent, emailVerificationCallbackUrl, captureVerifiedEmailSignup } =
+        await import("./src/lib/emailSignupAnalytics.ts");
+      syncAnalyticsIdentity("CA", null);
+      const id = prepareEmailSignupEvent();
+      assert.ok(id);
+      const callback = (candidate) => new URL(emailVerificationCallbackUrl("https://clearup.test", true, candidate));
+      for (let resend = 0; resend < 2; resend++) {
+        const url = callback(id);
+        assert.equal(url.searchParams.get("signup_event_id"), id);
+        assert.equal(url.searchParams.get("next"), "builder");
+        assert.equal(url.searchParams.get("verified"), "1");
+      }
+      assert.equal(callback("different-id").searchParams.has("signup_event_id"), false);
+      optedOut = true;
+      assert.equal(callback(id).searchParams.has("signup_event_id"), false);
+      optedOut = false;
+      captureVerifiedEmailSignup(id);
+      captureVerifiedEmailSignup(id);
+      assert.deepEqual(captures, [["signup_completed", "email"]]);
+      assert.equal(callback(id).searchParams.has("signup_event_id"), false);
+      const expiredId = prepareEmailSignupEvent();
+      storage.set("clearup:pending-email-signup", JSON.stringify({ id: expiredId, expiresAt: 0 }));
+      assert.equal(callback(expiredId).searchParams.has("signup_event_id"), false);
+      captureVerifiedEmailSignup(expiredId);
+      assert.equal(captures.length, 1);`],
+    cwd: import.meta.dir + "/..",
+    env: { ...process.env, NODE_ENV: "development",
+      NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: "test-token",
+      NEXT_PUBLIC_POSTHOG_HOST: "https://us.i.posthog.com" },
+  });
+  expect(result.stderr.toString()).toBe("");
+  expect(result.exitCode).toBe(0);
 });
