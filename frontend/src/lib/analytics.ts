@@ -1,5 +1,15 @@
-import posthog, { type CaptureResult } from "posthog-js";
 import { analyticsEnabled } from "@/lib/analytics-config";
+import {
+  capturePosthogEvent,
+  currentDistinctId,
+  currentUserId,
+  explicitConsentGranted,
+  hasOptedOut,
+  identifyUser,
+  optIn,
+  optOut,
+  resetIdentity,
+} from "@/lib/posthog-adapter";
 import type { Region } from "@/lib/region";
 
 export { analyticsEnabled } from "@/lib/analytics-config";
@@ -60,7 +70,14 @@ export function analyticsPath(pathname: string): string | null {
   return null;
 }
 
-export function sanitizeAnalyticsEvent(event: CaptureResult | null): CaptureResult | null {
+type AnalyticsEnvelope = {
+  uuid: string;
+  event: string;
+  timestamp?: Date;
+  properties: Record<string, unknown>;
+};
+
+export function sanitizeAnalyticsEvent(event: AnalyticsEnvelope | null): AnalyticsEnvelope | null {
   if (!event || !allowedEvents.has(event.event)) return null;
   const extraProperties = eventProperties[event.event as AnalyticsEvent] ?? [];
   const properties = Object.fromEntries(Object.entries(event.properties).filter(([key, value]) =>
@@ -145,7 +162,7 @@ export function analyticsPrivacySignalActive(): boolean {
 }
 
 export function analyticsConsentGranted(): boolean {
-  return analyticsEnabled && !posthog.has_opted_out_capturing();
+  return analyticsEnabled && !hasOptedOut();
 }
 
 export function setAnalyticsConsent(granted: boolean): boolean {
@@ -154,12 +171,12 @@ export function setAnalyticsConsent(granted: boolean): boolean {
   try {
     if (granted) {
       // Drop any identity held from before a prior opt-out before collection resumes.
-      if (posthog.has_opted_out_capturing()) posthog.reset(true);
-      posthog.opt_in_capturing({ captureEventName: false });
+      if (hasOptedOut()) resetIdentity();
+      optIn();
     } else {
       setAnalyticsViewer(null);
       pendingEvents.length = 0;
-      posthog.opt_out_capturing();
+      optOut();
     }
     if (typeof window !== "undefined") window.dispatchEvent(new Event(analyticsConsentChangedEvent));
     return true;
@@ -179,13 +196,13 @@ export function syncAnalyticsIdentity(region: Region, userId: string | null): bo
     return false;
   }
   try {
-    const previousUserId = posthog.get_property("$user_id");
+    const previousUserId = currentUserId();
     if (previousUserId && previousUserId !== userId) {
-      const hadExplicitConsent = posthog.get_explicit_consent_status() === "granted";
-      posthog.reset(true);
-      if (hadExplicitConsent) posthog.opt_in_capturing({ captureEventName: false });
+      const hadExplicitConsent = explicitConsentGranted();
+      resetIdentity();
+      if (hadExplicitConsent) optIn();
     }
-    if (userId && posthog.get_distinct_id() !== userId) posthog.identify(userId);
+    if (userId && currentDistinctId() !== userId) identifyUser(userId);
     setAnalyticsViewer({ region, userId });
     // Early actions can complete before the initial session lookup.
     for (const { event, properties } of pendingEvents.splice(0)) {
@@ -207,7 +224,7 @@ export function captureAnalytics(event: AnalyticsEvent, properties: AnalyticsPro
     return;
   }
   try {
-    posthog.capture(event, {
+    capturePosthogEvent(event, {
       ...properties,
       region: context.region,
       auth_state: context.userId ? "authenticated" : "guest",

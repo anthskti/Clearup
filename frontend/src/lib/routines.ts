@@ -92,9 +92,10 @@ export async function getFeaturedRoutineCandidate(
 }
 
 // Public endpoint for landing page (no auth).
-export async function getPublicFeaturedRoutines(region: Region = "CA"): Promise<FeaturedRoutine[]> {
+export async function getPublicFeaturedRoutines(region: Region = "CA", signal?: AbortSignal): Promise<FeaturedRoutine[]> {
   const res = await fetch(`${API_URL}/api/routines/featured?region=${region}`, {
     next: { revalidate: 120, tags: ["featured-routines"] },
+    signal,
   });
   if (!res.ok) {
     const errorData = await res

@@ -8,6 +8,8 @@ import DeleteRoutineModal from "@/components/routine/DeleteRoutineModal";
 import { Copy, Ellipsis, Trash2 } from "lucide-react";
 import { AlertDialog, DropdownMenu } from "radix-ui";
 import { Button } from "@/components/ui/button";
+import { getPublicFeaturedRoutines } from "@/lib/routines";
+import { useRegion } from "@/components/RegionProvider";
 
 import { copyRoutineToBuilder, hasBuilderDraft } from "@/lib/copyRoutineToBuilder";
 import type { RoutineWithProducts } from "@/types/routine";
@@ -15,28 +17,46 @@ import type { RoutineWithProducts } from "@/types/routine";
 interface Props {
   routine: Pick<RoutineWithProducts, "id" | "userId" | "name" | "description" | "skinTypeTags" | "products">;
   canDelete: boolean;
-  featuredRoutineId?: number;
 }
 
-export default function RoutineActions({ routine, canDelete, featuredRoutineId }: Props) {
+export default function RoutineActions({ routine, canDelete }: Props) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [confirmCopy, setConfirmCopy] = useState(false);
   const [copyError, setCopyError] = useState("");
   const router = useRouter();
   const viewer = useAnalyticsViewer();
+  const region = useRegion();
   const lastViewedId = useRef<number | null>(null);
   const productCount = routine.products?.length ?? 0;
   const relationship = viewer?.userId === routine.userId ? "own" : "other";
 
   useEffect(() => {
     if (!viewer || lastViewedId.current === routine.id) return;
-    lastViewedId.current = routine.id;
-    captureAnalytics("routine_viewed", {
-      surface: "routine", product_count: productCount, routine_relationship: relationship,
-      is_featured: featuredRoutineId !== undefined,
-      featured_routine_id: featuredRoutineId,
-    });
-  }, [viewer, routine.id, productCount, relationship, featuredRoutineId]);
+    let active = true;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 4000);
+    void getPublicFeaturedRoutines(region, controller.signal).then((featuredRoutines) => {
+      if (!active) return;
+      lastViewedId.current = routine.id;
+      const featuredRoutine = featuredRoutines.find((item) => item.routineId === routine.id);
+      captureAnalytics("routine_viewed", {
+        surface: "routine", product_count: productCount, routine_relationship: relationship,
+        is_featured: featuredRoutine !== undefined,
+        featured_routine_id: featuredRoutine?.routineId,
+      });
+    }).catch(() => {
+      if (!active) return;
+      lastViewedId.current = routine.id;
+      captureAnalytics("routine_viewed", {
+        surface: "routine", product_count: productCount, routine_relationship: relationship,
+      });
+    }).finally(() => window.clearTimeout(timeout));
+    return () => {
+      active = false;
+      controller.abort();
+      window.clearTimeout(timeout);
+    };
+  }, [viewer, routine.id, productCount, relationship, region]);
 
   function copy(replace: boolean) {
     setCopyError("");
