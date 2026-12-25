@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Download, Share2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { captureAnalytics } from "@/lib/analytics";
 import RoutineShareLink from "./RoutineShareLink";
 import {
   routineCardLayouts,
@@ -50,7 +51,7 @@ function Selector<T extends string>({ title, labels, value, onChange, columns }:
 
 type PreparedCard = { source: RoutineCardData; key: string; url: string; file: File; canShare: boolean };
 
-function ShareDialog({ routineId, data, onClose }: { routineId: string; data: RoutineCardData; onClose: () => void }) {
+function ShareDialog({ routineId, data, isOwnRoutine, onClose }: { routineId: string; data: RoutineCardData; isOwnRoutine: boolean; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const preview = useRef<HTMLDivElement>(null);
   const imageCache = useRef<Promise<Awaited<ReturnType<typeof prepareRoutineCardImages>>> | null>(null);
@@ -130,6 +131,10 @@ function ShareDialog({ routineId, data, onClose }: { routineId: string; data: Ro
     setSharing(true);
     try {
       await navigator.share({ files: [card.file] });
+      captureAnalytics("routine_exported_png", {
+        surface: "routine", format: "png", export_method: "share", product_count: productCount,
+        layout_mode: layout === "compact" && data.am.length > 0 && data.pm.length > 0 ? "2-col" : "1-col",
+      });
     } catch (error) {
       if (!(error instanceof DOMException && error.name === "AbortError")) {
         setShareError("Couldn't share the image. You can still download it.");
@@ -201,7 +206,10 @@ function ShareDialog({ routineId, data, onClose }: { routineId: string; data: Ro
         <div className="flex flex-wrap items-start gap-2">
           {card ? (
             <Button asChild variant="secondary" className={downloadButtonStyle}>
-              <a href={card.url} download={card.file.name}><Download aria-hidden="true" /> Download image</a>
+              <a href={card.url} download={card.file.name} onClick={() => captureAnalytics("routine_exported_png", {
+                surface: "routine", format: "png", export_method: "download", product_count: productCount,
+                layout_mode: layout === "compact" && data.am.length > 0 && data.pm.length > 0 ? "2-col" : "1-col",
+              })}><Download aria-hidden="true" /> Download image</a>
             </Button>
           ) : (
             <Button disabled variant="secondary" className={downloadButtonStyle}><Download aria-hidden="true" /> Download image</Button>
@@ -211,7 +219,7 @@ function ShareDialog({ routineId, data, onClose }: { routineId: string; data: Ro
               <Share2 aria-hidden="true" /> Share image
             </Button>
           )}
-          <RoutineShareLink routineId={routineId} compact buttonClassName={shareButtonStyle} />
+          <RoutineShareLink routineId={routineId} compact isOwnRoutine={isOwnRoutine} buttonClassName={shareButtonStyle} />
         </div>
         {shareError && <p role="status" className="text-sm text-zinc-600">{shareError}</p>}
       </div>
@@ -219,14 +227,14 @@ function ShareDialog({ routineId, data, onClose }: { routineId: string; data: Ro
   );
 }
 
-export default function RoutineSharePanel({ routineId, data }: { routineId: string; data: RoutineCardData }) {
+export default function RoutineSharePanel({ routineId, data, isOwnRoutine }: { routineId: string; data: RoutineCardData; isOwnRoutine: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <Button variant="outline" onClick={() => setOpen(true)} aria-haspopup="dialog" className={shareButtonStyle}>
         <Share2 aria-hidden="true" /> Share routine
       </Button>
-      {open && <ShareDialog routineId={routineId} data={data} onClose={() => setOpen(false)} />}
+      {open && <ShareDialog routineId={routineId} data={data} isOwnRoutine={isOwnRoutine} onClose={() => setOpen(false)} />}
     </>
   );
 }

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useMemo, useState, useTransition } from "react";
+import { useCallback, useMemo, useRef, useState, useTransition } from "react";
+import { captureAnalytics } from "@/lib/analytics";
 import { Plus, ExternalLink, Pencil, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import ProceduralWave from "@/components/themes/ProceduralWave";
@@ -144,6 +145,7 @@ export default function Builder() {
   const [, startSaveTransition] = useTransition(); // lowers priority update so UI is responsive (laggy since so much is being pushed.)
 
   const handleCloseSaveModal = useCallback(() => setIsModalOpen(false), []);
+  const trackedRoutineIds = useRef(new Set<number>());
 
   const handleSaveRoutine = useCallback(
     async ({
@@ -163,6 +165,10 @@ export default function Builder() {
         skinTypeTags: tags,
         items,
       });
+      if (!trackedRoutineIds.current.has(response.id)) {
+        trackedRoutineIds.current.add(response.id);
+        captureAnalytics("routine_created", { surface: "builder", product_count: items.length });
+      }
       clearRoutine();
       clearProductNotes();
       setSkinTypeTags([]);

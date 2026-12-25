@@ -1,4 +1,5 @@
 import { BUILDER_DRAFT_KEYS } from "@/lib/copyRoutineToBuilder";
+import { captureAnalytics } from "@/lib/analytics";
 import type { Region } from "@/lib/region";
 import { useRegion } from "@/components/RegionProvider";
 import { useState, useEffect, useCallback, useSyncExternalStore, useRef } from "react";
@@ -118,6 +119,7 @@ export const useBuilderRoutine = () => {
   const [offerRequestIds, setOfferRequestIds] = useState<number[]>([]);
   const [pricesRegion, setPricesRegion] = useState<Region | null>(null);
   const pricesRegionRef = useRef<Region | null>(null);
+  const previousProductIds = useRef<Set<BuilderItemId> | null>(null);
 
   if (isClient && !isLoaded) {
     const restored = readStoredRoutine();
@@ -127,6 +129,24 @@ export const useBuilderRoutine = () => {
   }
 
   const persistence = useBuilderDraftPersistence(STORAGE_KEY, routine, isLoaded, serializeRoutine);
+
+  useEffect(() => {
+    if (!isLoaded) return;
+    const products = routine.flatMap((slot) => slot.products);
+    const currentIds = new Set(products.map((product) => product.id));
+    if (previousProductIds.current) {
+      for (const product of products) {
+        if (!previousProductIds.current.has(product.id)) {
+          captureAnalytics("product_added", {
+            surface: "builder", item_kind: product.kind === "custom" ? "custom" : "catalog",
+            product_count: products.length,
+          });
+        }
+      }
+    }
+    // The first committed draft is hydration, not a series of product additions.
+    previousProductIds.current = currentIds;
+  }, [isLoaded, routine]);
 
   useEffect(() => {
     if (!offerRequestIds.length) return;

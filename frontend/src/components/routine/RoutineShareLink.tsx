@@ -3,15 +3,18 @@
 import { useState } from "react";
 import { Copy, Check, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { captureAnalytics } from "@/lib/analytics";
 
 export default function RoutineShareLink({
   routineId,
   compact = false,
   buttonClassName,
+  isOwnRoutine = false,
 }: {
   routineId: string;
   compact?: boolean;
   buttonClassName?: string;
+  isOwnRoutine?: boolean;
 }) {
   const [status, setStatus] = useState("");
   const [manualLink, setManualLink] = useState("");
@@ -24,6 +27,10 @@ export default function RoutineShareLink({
     const url = `${origin}/routine/${routineId}`;
     try {
       await navigator.clipboard.writeText(url);
+      captureAnalytics("routine_link_copied", {
+        surface: "routine_page",
+        is_own_routine: isOwnRoutine,
+      });
       setManualLink("");
       setStatus("Link copied");
     } catch {

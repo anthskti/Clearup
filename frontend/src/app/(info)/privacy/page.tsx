@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { InfoArticle } from "@/components/info/InfoArticle";
+import AnalyticsConsentControl from "@/components/AnalyticsConsentControl";
 import { SUPPORT_EMAIL, SUPPORT_MAILTO } from "@/constants/mail";
 
 export const metadata: Metadata = {
   title: "Privacy policy | Clearup",
-  description: "How Clearup handles account information, public routines, and profile photos.",
+  description: "How Clearup handles account information, public routines, profile photos, and optional product analytics.",
 };
 
 const sections = [
@@ -14,6 +15,7 @@ const sections = [
   { id: "public-content", title: "Public routines" },
   { id: "profile-photos", title: "Profile photos" },
   { id: "service-providers", title: "Service providers" },
+  { id: "your-privacy-choices", title: "Your Privacy Choices" },
   { id: "retention-and-security", title: "Retention and security" },
   { id: "your-account-and-choices", title: "Your account and choices" },
 ];
@@ -24,7 +26,7 @@ export default function PrivacyPage() {
       currentPage="/privacy"
       title="Privacy policy"
       description="What information Clearup uses, what you share publicly, and the choices you have."
-      updated={{ date: "2026-11-06", label: "November 6, 2026" }}
+      updated={{ date: "2026-11-25", label: "November 25, 2026" }}
       sections={sections}
     >
       <section id="information-we-collect">
@@ -117,6 +119,10 @@ export default function PrivacyPage() {
             host the profile photo associated with your Google account.
           </li>
           <li>
+            <strong>PostHog</strong> processes optional product analytics on our
+            behalf to help us understand which Clearup features people use.
+          </li>
+          <li>
             <strong>Vercel Web Analytics and Speed Insights</strong> {""}help us
             understand page usage, browser and device characteristics, and site
             performance. Read the provider&apos;s{" "}
@@ -125,6 +131,26 @@ export default function PrivacyPage() {
             <a href="https://vercel.com/docs/speed-insights/privacy-policy">Speed Insights privacy information</a>.
           </li>
         </ul>
+      </section>
+      <section id="your-privacy-choices">
+        <h2>Your Privacy Choices</h2>
+        <p>
+          PostHog product analytics starts off for visitors. If you turn it on,
+          your browser sends PostHog limited information about public pages you
+          visit, actions such as viewing products or using the routine builder,
+          and browser and device characteristics. Events from signed-in
+          sessions are linked to an internal Clearup account ID. We exclude
+          email addresses, passwords, search text, and routine notes from these
+          events. We do not use PostHog session recordings.
+        </p>
+        <p>
+          You can change your choice below at any time. Clearup saves it in
+          this browser&apos;s local storage, separate from the cookies used to
+          keep you signed in. Turning analytics off stops new PostHog events.
+          Events already queued or in flight may still be sent. This setting
+          applies to PostHog product analytics.
+        </p>
+        <AnalyticsConsentControl />
       </section>
       <section id="retention-and-security">
         <h2>Retention and security</h2>
