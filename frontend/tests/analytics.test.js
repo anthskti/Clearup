@@ -17,12 +17,15 @@ test("the send boundary strips private content and automatic person properties",
     $set_once: { $initial_current_url: "https://clearup.test/?token=private" },
     properties: {
       distinct_id: "internal-user-id", product_count: 3, surface: "builder",
+      token: "test-project-token",
       email: "private@example.test", title: "Private title", notes: "Private notes",
       skin_tags: ["sensitive"], $referrer: "https://example.test/private",
       $current_url: "https://clearup.test/?secret=value", $set: { name: "Private" },
     },
   });
-  expect(event.properties).toEqual({ distinct_id: "internal-user-id", product_count: 3, surface: "builder" });
+  expect(event.properties).toEqual({
+    distinct_id: "internal-user-id", product_count: 3, surface: "builder", token: "test-project-token",
+  });
   expect(event.$set).toBeUndefined();
   expect(event.$set_once).toBeUndefined();
 });
@@ -67,8 +70,14 @@ test("identity changes reset accounts, and a capture failure does not escape", (
       posthog.get_distinct_id = () => userId ?? "anonymous-test-id";
       posthog.identify = (id) => { userId = id; calls.push("identify:" + id); };
       posthog.reset = () => { userId = null; calls.push("reset"); };
-      posthog.capture = () => { throw new Error("blocked"); };
+      posthog.capture = (event, properties) => {
+        if (event === "product_added") calls.push(event + ":" + properties.auth_state);
+        else throw new Error("blocked");
+      };
       const { syncAnalyticsIdentity, captureAnalytics } = await import("./src/lib/analytics.ts");
+      captureAnalytics("product_added", { item_kind: "catalog" });
+      syncAnalyticsIdentity("CA", null);
+      syncAnalyticsIdentity("CA", null);
       syncAnalyticsIdentity("CA", "first");
       syncAnalyticsIdentity("CA", "first");
       syncAnalyticsIdentity("US", "second");
@@ -81,5 +90,7 @@ test("identity changes reset accounts, and a capture failure does not escape", (
       NEXT_PUBLIC_POSTHOG_HOST: "https://us.i.posthog.com" },
   });
   expect(result.exitCode).toBe(0);
-  expect(JSON.parse(result.stdout.toString())).toEqual(["identify:first", "reset", "identify:second", "reset"]);
+  expect(JSON.parse(result.stdout.toString())).toEqual([
+    "product_added:guest", "identify:first", "reset", "identify:second", "reset",
+  ]);
 });

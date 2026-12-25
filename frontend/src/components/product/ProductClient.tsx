@@ -4,7 +4,9 @@ import { REGION_CONFIG } from "@/lib/region";
 import { useRegion } from "@/components/RegionProvider";
 import MerchantLink from "@/components/MerchantLink";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { analyticsEnabled, captureAnalytics, syncAnalyticsIdentity } from "@/lib/analytics";
+import { authClient } from "@/lib/auth-client";
 import ProductImage from "@/components/ui/ProductImage";
 import dynamic from "next/dynamic";
 import { ChevronDown, ExternalLink, Check } from "lucide-react";
@@ -37,6 +39,17 @@ export default function ProductClient({
   merchantList,
 }: ProductClientProps) {
   const region = useRegion();
+  const { data: session, isPending, error } = authClient.useSession();
+  const userId = session?.user.id ?? null;
+  const productId = product.id;
+  const lastViewedId = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!analyticsEnabled || isPending || error || lastViewedId.current === productId) return;
+    if (!syncAnalyticsIdentity(region, userId)) return;
+    lastViewedId.current = productId;
+    captureAnalytics("product_viewed", { surface: "product", product_id: productId });
+  }, [error, isPending, productId, region, userId]);
   const config =
     DETAIL_CONFIG[product.category] ?? DETAIL_CONFIG.default;
 

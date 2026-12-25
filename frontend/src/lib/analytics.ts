@@ -6,12 +6,13 @@ export const analyticsEnabled = process.env.NODE_ENV === "development"
   && Boolean(process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN && process.env.NEXT_PUBLIC_POSTHOG_HOST);
 
 type AnalyticsEvent = "$pageview" | "builder_entered" | "product_added" | "routine_created"
-  | "routine_exported_png" | "routine_viewed" | "routine_copied_to_builder" | "merchant_link_clicked";
+  | "routine_exported_png" | "routine_viewed" | "routine_copied_to_builder" | "merchant_link_clicked" | "product_viewed";
 
 export type AnalyticsSurface = "builder" | "routine" | "product";
 type AnalyticsProperties = {
   surface?: AnalyticsSurface;
   product_count?: number;
+  product_id?: number;
   item_kind?: "catalog" | "custom";
   format?: "png";
   export_method?: "download" | "share";
@@ -22,9 +23,10 @@ type AnalyticsProperties = {
 
 const allowedEvents = new Set<string>([
   "$pageview", "$identify", "builder_entered", "product_added", "routine_created",
-  "routine_exported_png", "routine_viewed", "routine_copied_to_builder", "merchant_link_clicked",
+  "routine_exported_png", "routine_viewed", "routine_copied_to_builder", "merchant_link_clicked", "product_viewed",
 ]);
 const allowedProperties = new Set([
+  "token", // The SDK uses this public project token to route the event.
   "event_version", "region", "auth_state", "surface", "product_count", "item_kind",
   "format", "export_method", "routine_relationship", "$pathname", "$current_url",
   "distinct_id", "$device_id", "$anon_distinct_id", "$user_id", "$is_identified",
@@ -48,6 +50,11 @@ export function sanitizeAnalyticsEvent(event: CaptureResult | null): CaptureResu
     allowedProperties.has(key) && (typeof value === "string" || typeof value === "boolean"
       || (typeof value === "number" && Number.isFinite(value))),
   ));
+  const productId = event.properties.product_id;
+  if (event.event === "product_viewed") {
+    if (typeof productId !== "number" || !Number.isSafeInteger(productId) || productId <= 0) return null;
+    properties.product_id = productId;
+  }
   // Re-sanitize at the send boundary, including any values supplied by the SDK.
   delete properties.$pathname;
   delete properties.$current_url;
@@ -67,6 +74,7 @@ export function sanitizeAnalyticsEvent(event: CaptureResult | null): CaptureResu
 }
 
 let context: { region: Region; auth_state: "guest" | "authenticated" } | null = null;
+const pendingProductAdds: AnalyticsProperties[] = [];
 
 export function pauseAnalytics(): void {
   context = null;
@@ -75,10 +83,14 @@ export function pauseAnalytics(): void {
 export function syncAnalyticsIdentity(region: Region, userId: string | null): boolean {
   if (!analyticsEnabled) return false;
   try {
-    context = { region, auth_state: userId ? "authenticated" : "guest" };
     const previousUserId = posthog.get_property("$user_id");
     if (previousUserId && previousUserId !== userId) posthog.reset(true);
     if (userId && posthog.get_distinct_id() !== userId) posthog.identify(userId);
+    context = { region, auth_state: userId ? "authenticated" : "guest" };
+    // A pending catalog add can commit before the session lookup completes.
+    for (const properties of pendingProductAdds.splice(0)) {
+      captureAnalytics("product_added", properties);
+    }
     return true;
   } catch {
     context = null;
@@ -87,7 +99,13 @@ export function syncAnalyticsIdentity(region: Region, userId: string | null): bo
 }
 
 export function captureAnalytics(event: AnalyticsEvent, properties: AnalyticsProperties = {}): void {
-  if (!analyticsEnabled || !context) return;
+  if (!analyticsEnabled) return;
+  if (!context) {
+    if (event === "product_added" && pendingProductAdds.length < 50) {
+      pendingProductAdds.push(properties);
+    }
+    return;
+  }
   try {
     posthog.capture(event, { ...properties, ...context, event_version: 1 });
   } catch {
