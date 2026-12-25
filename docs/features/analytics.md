@@ -55,7 +55,7 @@ PostHog keeps its analytics identity in memory. Guests can be linked across in-a
 | `product_viewed` | Product details mount after auth resolves. Includes the public product ID. |
 | `routine_link_copied` | The browser confirms a routine link was copied. Includes page surface and whether the visitor owns the routine. |
 | `catalog_search_empty` | The current catalog search completes successfully with zero results. Includes surface and selected category, when applicable. |
-| `signup_completed` | Email verification for a new registration or Better Auth's first-time Google signup callback completes. Includes only the provider as signup-specific data. |
+| `signup_completed` | A new email registration is verified in the browser where it started, or Better Auth's first-time Google signup callback completes. Email attribution requires a matching, unexpired registration marker and analytics permission. This metric excludes verifications on another browser or device. Includes only the provider as signup-specific data. |
 
 Events include version, selected region, guest/authenticated state, and relevant properties such as surface, item kind, product count, export method, and own/other relationship. Search text, private routine titles, notes, emails, URL query strings, and full referrers are excluded.
 

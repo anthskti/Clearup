@@ -6,7 +6,11 @@ import Link from "next/link";
 import AuthPage, { authLinkClass } from "@/components/auth/AuthPage";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
-import { captureVerifiedEmailSignup, emailVerificationCallbackUrl } from "@/lib/emailSignupAnalytics";
+import {
+  captureVerifiedEmailSignup,
+  emailVerificationCallbackUrl,
+  resolvePendingEmailSignupEvent,
+} from "@/lib/emailSignupAnalytics";
 
 type VerificationState = "loading" | "success" | "invalid" | "expired" | "error" | "idle";
 type ResendState = "idle" | "loading" | "sent" | "error";
@@ -95,9 +99,12 @@ function VerifyEmailContent() {
     setResendError("");
 
     try {
+      // The login path has no event ID. Recover the registration's pending ID only
+      // from this browser and only when its normalized email digest matches.
+      const resendSignupEventId = await resolvePendingEmailSignupEvent(signupEventId, email);
       const { error } = await authClient.sendVerificationEmail({
         email,
-        callbackURL: emailVerificationCallbackUrl(window.location.origin, returnToBuilder, signupEventId),
+        callbackURL: emailVerificationCallbackUrl(window.location.origin, returnToBuilder, resendSignupEventId),
       });
       if (error) {
         setResendState("error");

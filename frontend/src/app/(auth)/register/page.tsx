@@ -35,7 +35,7 @@ function RegisterForm() {
     setLoading(true);
     setError("");
 
-    const signupEventId = prepareEmailSignupEvent();
+    const signupEventId = await prepareEmailSignupEvent(email);
     try {
       const { error } = await authClient.signUp.email({
         email: email.trim(),

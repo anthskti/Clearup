@@ -197,9 +197,9 @@ test("identity changes reset accounts, and a capture failure does not escape", (
   });
 });
 
-test("verification resends reuse the pending signup ID until verification consumes it", () => {
+test("verification resends recover the matching same-browser signup until verification consumes it", () => {
   const result = Bun.spawnSync({
-    cmd: [process.execPath, "--eval", `import { strict as assert } from "node:assert";
+    cmd: [process.execPath, "--no-env-file", "--eval", `import { strict as assert } from "node:assert";
       import posthog from "posthog-js";
       const storage = new Map();
       globalThis.localStorage = {
@@ -212,30 +212,46 @@ test("verification resends reuse the pending signup ID until verification consum
       posthog.has_opted_out_capturing = () => optedOut;
       posthog.capture = (event, properties) => captures.push([event, properties.auth_provider]);
       const { syncAnalyticsIdentity } = await import("./src/lib/analytics.ts");
-      const { prepareEmailSignupEvent, emailVerificationCallbackUrl, captureVerifiedEmailSignup } =
+      const { prepareEmailSignupEvent, emailVerificationCallbackUrl, captureVerifiedEmailSignup, resolvePendingEmailSignupEvent } =
         await import("./src/lib/emailSignupAnalytics.ts");
       syncAnalyticsIdentity("CA", null);
-      const id = prepareEmailSignupEvent();
+      const key = "clearup:pending-email-signup";
+      const email = "person@example.test";
+      const id = await prepareEmailSignupEvent(" Person@Example.Test ");
       assert.ok(id);
-      const callback = (candidate) => new URL(emailVerificationCallbackUrl("https://clearup.test", true, candidate));
-      for (let resend = 0; resend < 2; resend++) {
-        const url = callback(id);
+      const pending = storage.get(key);
+      assert.equal(pending.toLowerCase().includes(email), false);
+      const callback = async (candidate, address = email) => {
+        const resolvedId = await resolvePendingEmailSignupEvent(candidate, address);
+        return new URL(emailVerificationCallbackUrl("https://clearup.test", true, resolvedId));
+      };
+      for (const candidate of [id, null, null]) {
+        const url = await callback(candidate);
         assert.equal(url.searchParams.get("signup_event_id"), id);
         assert.equal(url.searchParams.get("next"), "builder");
         assert.equal(url.searchParams.get("verified"), "1");
       }
-      assert.equal(callback("different-id").searchParams.has("signup_event_id"), false);
+      assert.equal((await callback("different-id")).searchParams.has("signup_event_id"), false);
+      for (const candidate of [id, null]) {
+        assert.equal((await callback(candidate, "other@example.test")).searchParams.has("signup_event_id"), false);
+      }
       optedOut = true;
-      assert.equal(callback(id).searchParams.has("signup_event_id"), false);
+      assert.equal((await callback(null)).searchParams.has("signup_event_id"), false);
       optedOut = false;
+      storage.clear();
+      captureVerifiedEmailSignup(id);
+      assert.deepEqual(captures, []);
+      storage.set(key, pending);
       captureVerifiedEmailSignup(id);
       captureVerifiedEmailSignup(id);
       assert.deepEqual(captures, [["signup_completed", "email"]]);
-      assert.equal(callback(id).searchParams.has("signup_event_id"), false);
-      const expiredId = prepareEmailSignupEvent();
-      storage.set("clearup:pending-email-signup", JSON.stringify({ id: expiredId, expiresAt: 0 }));
-      assert.equal(callback(expiredId).searchParams.has("signup_event_id"), false);
-      captureVerifiedEmailSignup(expiredId);
+      assert.equal((await callback(null)).searchParams.has("signup_event_id"), false);
+      storage.set(key, JSON.stringify({ ...JSON.parse(pending), expiresAt: 0 }));
+      assert.equal((await callback(null)).searchParams.has("signup_event_id"), false);
+      captureVerifiedEmailSignup(id);
+      storage.set(key, JSON.stringify({ id, expiresAt: Date.now() + 60_000 }));
+      assert.equal((await callback(id)).searchParams.get("signup_event_id"), id);
+      assert.equal((await callback(null)).searchParams.has("signup_event_id"), false);
       assert.equal(captures.length, 1);`],
     cwd: import.meta.dir + "/..",
     env: { ...process.env, NODE_ENV: "development",
