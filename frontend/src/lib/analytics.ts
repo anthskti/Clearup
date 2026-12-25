@@ -123,12 +123,35 @@ const pendingEvents: { event: AnalyticsEvent; properties: AnalyticsProperties }[
 
 export const analyticsConsentChangedEvent = "clearup:analytics-consent-changed";
 
+function isYesLikePrivacySignal(value: unknown): boolean {
+  return value === true || value === 1 || (typeof value === "string" && ["true", "1", "yes"].includes(value));
+}
+
+export function analyticsPrivacySignalActive(): boolean {
+  if (typeof navigator === "undefined") return false;
+
+  const privacyNavigator = navigator as Navigator & {
+    msDoNotTrack?: unknown;
+    globalPrivacyControl?: unknown;
+  };
+  const privacyWindow = typeof window === "undefined"
+    ? null
+    : window as Window & { doNotTrack?: unknown };
+
+  return [
+    privacyNavigator.doNotTrack,
+    privacyNavigator.msDoNotTrack,
+    privacyWindow?.doNotTrack,
+    privacyNavigator.globalPrivacyControl,
+  ].some(isYesLikePrivacySignal);
+}
+
 export function analyticsConsentGranted(): boolean {
   return analyticsEnabled && !posthog.has_opted_out_capturing();
 }
 
 export function setAnalyticsConsent(granted: boolean): boolean {
-  if (!analyticsEnabled) return false;
+  if (!analyticsEnabled || (granted && analyticsPrivacySignalActive())) return false;
 
   try {
     if (granted) {

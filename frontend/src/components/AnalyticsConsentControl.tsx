@@ -5,14 +5,19 @@ import {
   analyticsConsentChangedEvent,
   analyticsConsentGranted,
   analyticsEnabled,
+  analyticsPrivacySignalActive,
   setAnalyticsConsent,
 } from "@/lib/analytics";
 
 export default function AnalyticsConsentControl() {
   const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [privacySignalActive, setPrivacySignalActive] = useState(false);
 
   useEffect(() => {
-    const syncConsent = () => setEnabled(analyticsConsentGranted());
+    const syncConsent = () => {
+      setPrivacySignalActive(analyticsPrivacySignalActive());
+      setEnabled(analyticsConsentGranted());
+    };
     syncConsent();
     window.addEventListener(analyticsConsentChangedEvent, syncConsent);
     window.addEventListener("storage", syncConsent);
@@ -31,10 +36,15 @@ export default function AnalyticsConsentControl() {
     <div className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
       <div>
         <p className="font-semibold text-zinc-900">Product analytics</p>
-        <p className="mt-1 text-sm leading-6 text-zinc-600">
-          {analyticsEnabled
-            ? "Allow Clearup to collect limited, privacy-filtered product usage events."
-            : "Product analytics are currently disabled for Clearup visitors."}
+        <p
+          id={privacySignalActive ? "analytics-privacy-signal" : undefined}
+          className="mt-1 text-sm leading-6 text-zinc-600"
+        >
+          {privacySignalActive
+            ? "Your browser’s Do Not Track or Global Privacy Control setting keeps analytics off."
+            : analyticsEnabled
+              ? "Allow Clearup to collect limited, privacy-filtered product usage events."
+              : "Product analytics are currently disabled for Clearup visitors."}
         </p>
       </div>
       <button
@@ -42,7 +52,8 @@ export default function AnalyticsConsentControl() {
         role="switch"
         aria-checked={enabled === true}
         aria-label="Allow product analytics"
-        disabled={!analyticsEnabled || enabled === null}
+        aria-describedby={privacySignalActive ? "analytics-privacy-signal" : undefined}
+        disabled={!analyticsEnabled || privacySignalActive || enabled === null}
         onClick={toggleConsent}
         className="inline-flex min-h-11 shrink-0 items-center gap-3 rounded-lg px-2 text-sm font-medium text-zinc-800 outline-offset-4 focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-55"
       >

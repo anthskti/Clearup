@@ -114,6 +114,45 @@ test.each([
   expect(JSON.parse(result.stdout.toString())).toEqual(expected);
 });
 
+test("browser privacy signals block opt-in without changing the saved preference", () => {
+  const result = Bun.spawnSync({
+    cmd: [process.execPath, "--no-env-file", "--eval", `import { strict as assert } from "node:assert";
+      import posthog from "posthog-js";
+      const { analyticsPrivacySignalActive, setAnalyticsConsent } = await import("./src/lib/analytics.ts");
+      const calls = [];
+      posthog.has_opted_out_capturing = () => true;
+      posthog.reset = () => calls.push("reset");
+      posthog.opt_in_capturing = () => calls.push("opt-in");
+      const signals = [
+        ["doNotTrack", "1"],
+        ["msDoNotTrack", "yes"],
+        ["globalPrivacyControl", true],
+      ];
+      for (const [key, value] of signals) {
+        Object.defineProperty(globalThis.navigator, key, { value, configurable: true });
+        assert.equal(analyticsPrivacySignalActive(), true);
+        assert.equal(setAnalyticsConsent(true), false);
+        delete globalThis.navigator[key];
+      }
+      globalThis.window = { doNotTrack: "1" };
+      assert.equal(analyticsPrivacySignalActive(), true);
+      assert.equal(setAnalyticsConsent(true), false);
+      delete globalThis.window;
+      assert.deepEqual(calls, []);
+      Object.defineProperty(globalThis.navigator, "doNotTrack", { value: "0" });
+      Object.defineProperty(globalThis.navigator, "globalPrivacyControl", { value: false });
+      assert.equal(analyticsPrivacySignalActive(), false);
+      assert.equal(setAnalyticsConsent(true), true);
+      assert.deepEqual(calls, ["reset", "opt-in"]);`],
+    cwd: import.meta.dir + "/..",
+    env: { ...process.env, NODE_ENV: "development",
+      NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: "test-token",
+      NEXT_PUBLIC_POSTHOG_HOST: "https://posthog.example.test" },
+  });
+  expect(result.stderr.toString()).toBe("");
+  expect(result.exitCode).toBe(0);
+});
+
 test("identity changes reset accounts, and a capture failure does not escape", () => {
   const result = Bun.spawnSync({
     cmd: [process.execPath, "--eval", `import posthog from "posthog-js";
