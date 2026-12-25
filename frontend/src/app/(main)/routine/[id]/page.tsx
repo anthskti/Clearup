@@ -16,6 +16,7 @@ import {
 import { effectiveRoutineProductCategory } from "@/lib/routineProductCategory";
 
 import RoutineActions from "@/components/routine/RoutineActions";
+import MerchantLink from "@/components/MerchantLink";
 import RoutineDetailsEditor from "@/components/routine/RoutineDetailsEditor";
 import RoutineUsageSection from "@/components/routine/RoutineUsageSection";
 import { skinTypeLabel } from "@/lib/routineSkinTypeTags";
@@ -206,7 +207,7 @@ export default async function ViewRoutine({ params }: RoutineProps) {
             )}
             <div className="mt-4 flex items-start gap-2">
               <RoutineSharePanel routineId={id} data={shareCard} />
-              <RoutineActions routine={{ id: routineData.id, name: routineData.name, description: routineData.description, skinTypeTags: routineData.skinTypeTags, products: routineProducts }} canDelete={canEditRoutine} />
+              <RoutineActions routine={{ id: routineData.id, userId: routineData.userId, name: routineData.name, description: routineData.description, skinTypeTags: routineData.skinTypeTags, products: routineProducts }} canDelete={canEditRoutine} />
             </div>
           </aside>
         </header>
@@ -349,7 +350,8 @@ export default async function ViewRoutine({ params }: RoutineProps) {
                                     via
                                   </span>
                                   {merchantHref ? (
-                                    <a
+                                    <MerchantLink
+                                      surface="routine"
                                       href={merchantHref}
                                       target="_blank"
                                       rel="noopener noreferrer"
@@ -361,7 +363,7 @@ export default async function ViewRoutine({ params }: RoutineProps) {
                                         size={13}
                                         aria-hidden="true"
                                       />
-                                    </a>
+                                    </MerchantLink>
                                   ) : (
                                     <span className="text-xs text-zinc-500">
                                       {merchantName}
@@ -401,14 +403,15 @@ export default async function ViewRoutine({ params }: RoutineProps) {
                             <div className="hidden md:flex md:col-span-1 items-center justify-end">
                               {merchantHref && (
                                 <Button asChild variant="secondary" size="sm">
-                                  <a
+                                  <MerchantLink
+                                    surface="routine"
                                     href={merchantHref}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     aria-label={`Buy ${prod.name} at ${merchantName}`}
                                   >
                                     Buy
-                                  </a>
+                                  </MerchantLink>
                                 </Button>
                               )}
                             </div>

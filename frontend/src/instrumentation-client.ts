@@ -1,9 +1,10 @@
 import posthog from "posthog-js";
+import { analyticsEnabled, sanitizeAnalyticsEvent } from "@/lib/analytics";
 
 const projectToken = process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN;
 const apiHost = process.env.NEXT_PUBLIC_POSTHOG_HOST;
 
-if (projectToken && apiHost) {
+if (analyticsEnabled && projectToken && apiHost) {
   posthog.init(projectToken, {
     api_host: apiHost,
     defaults: "2026-08-30",
@@ -18,31 +19,12 @@ if (projectToken && apiHost) {
     disable_session_recording: true,
     disable_surveys: true,
     person_profiles: "identified_only",
-    // Persistent identity and attribution will be configured with the real events.
-    persistence: "memory",
+    // Local development only; keep returning test visits and login/logout linked correctly.
+    persistence: "localStorage",
+    cross_subdomain_cookie: false,
+    internal_or_test_user_hostname: null,
     save_referrer: false,
     save_campaign_params: false,
-    property_denylist: [
-      "$current_url",
-      "$pathname",
-      "$referrer",
-      "$referring_domain",
-      "$initial_current_url",
-      "$initial_pathname",
-      "$initial_referrer",
-      "$initial_referring_domain",
-      "$session_entry_url",
-      "$session_entry_pathname",
-      "$session_entry_referrer",
-    ],
+    before_send: sanitizeAnalyticsEvent,
   });
-
-  if (process.env.NODE_ENV === "development") {
-    // Explicit, once-per-page verification; loading the app does not send a test event.
-    window.addEventListener(
-      "clearup:posthog-test",
-      () => posthog.capture("posthog_setup_test", { event_version: 1 }),
-      { once: true },
-    );
-  }
 }

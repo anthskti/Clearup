@@ -5,6 +5,7 @@ import { Red_Hat_Display, Edu_QLD_Beginner } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import UserActivityTracker from "@/components/UserActivityTracker";
+import AnalyticsTracker from "@/components/AnalyticsTracker";
 import "./globals.css";
 
 const eduQldBeginner = Edu_QLD_Beginner({
@@ -39,6 +40,7 @@ export default async function RootLayout({
       <body className="min-full antialiased">
         <RegionProvider region={region}>
           <UserActivityTracker />
+          <AnalyticsTracker />
           <main className="flex flex-col min-h-screen bg-[#F8F8F8]">
             <div className="flex flex-col flex-1 text-black">{children}</div>
           </main>

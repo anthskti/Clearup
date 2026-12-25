@@ -2,6 +2,7 @@
 
 import { REGION_CONFIG } from "@/lib/region";
 import { useRegion } from "@/components/RegionProvider";
+import MerchantLink from "@/components/MerchantLink";
 
 import { useState } from "react";
 import ProductImage from "@/components/ui/ProductImage";
@@ -265,14 +266,15 @@ export default function ProductClient({
                             : `$${merchant.price.toFixed(2)}`}
                       </td>
                       <td className="px-1 py-4 text-right sm:px-4">
-                        <a
+                        <MerchantLink
+                          surface="product"
                           href={merchant.website}
                           className="inline-flex min-h-11 items-center justify-end gap-1 text-xs font-semibold text-blue-700 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
                           rel="noopener noreferrer"
                           target="_blank"
                         >
                           Visit store <ExternalLink size={12} className="hidden shrink-0 sm:block" />
-                        </a>
+                        </MerchantLink>
                       </td>
                     </tr>
                   ))}

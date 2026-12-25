@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Download, Share2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { captureAnalytics } from "@/lib/analytics";
 import RoutineShareLink from "./RoutineShareLink";
 import {
   routineCardLayouts,
@@ -130,6 +131,9 @@ function ShareDialog({ routineId, data, onClose }: { routineId: string; data: Ro
     setSharing(true);
     try {
       await navigator.share({ files: [card.file] });
+      captureAnalytics("routine_exported_png", {
+        surface: "routine", format: "png", export_method: "share", product_count: productCount,
+      });
     } catch (error) {
       if (!(error instanceof DOMException && error.name === "AbortError")) {
         setShareError("Couldn't share the image. You can still download it.");
@@ -201,7 +205,9 @@ function ShareDialog({ routineId, data, onClose }: { routineId: string; data: Ro
         <div className="flex flex-wrap items-start gap-2">
           {card ? (
             <Button asChild variant="secondary" className={downloadButtonStyle}>
-              <a href={card.url} download={card.file.name}><Download aria-hidden="true" /> Download image</a>
+              <a href={card.url} download={card.file.name} onClick={() => captureAnalytics("routine_exported_png", {
+                surface: "routine", format: "png", export_method: "download", product_count: productCount,
+              })}><Download aria-hidden="true" /> Download image</a>
             </Button>
           ) : (
             <Button disabled variant="secondary" className={downloadButtonStyle}><Download aria-hidden="true" /> Download image</Button>
