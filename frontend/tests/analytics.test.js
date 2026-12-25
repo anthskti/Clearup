@@ -64,9 +64,6 @@ test("analytics keeps supported event properties and excludes search text", () =
   expect(sanitize("routine_exported_png", {
     product_count: 3, layout_mode: "2-col",
   })).toEqual({ product_count: 3, layout_mode: "2-col" });
-  expect(sanitize("signup_completed", {
-    auth_provider: "google", email: "person@example.test",
-  })).toEqual({ auth_provider: "google" });
 });
 
 test("routine analytics sends only valid featured IDs and strips titles even for featured routines", () => {
@@ -195,69 +192,4 @@ test("identity changes reset accounts, and a capture failure does not escape", (
     calls: ["product_added:guest", "identify:first", "reset", "identify:second", "reset"],
     viewers: [[null, "CA", null], ["first", "CA", "first"], null, ["second", "US", "second"], [null, "US", null]],
   });
-});
-
-test("verification resends recover the matching same-browser signup until verification consumes it", () => {
-  const result = Bun.spawnSync({
-    cmd: [process.execPath, "--no-env-file", "--eval", `import { strict as assert } from "node:assert";
-      import posthog from "posthog-js";
-      const storage = new Map();
-      globalThis.localStorage = {
-        getItem: (key) => storage.get(key) ?? null,
-        setItem: (key, value) => storage.set(key, value),
-        removeItem: (key) => storage.delete(key),
-      };
-      let optedOut = false;
-      const captures = [];
-      posthog.has_opted_out_capturing = () => optedOut;
-      posthog.capture = (event, properties) => captures.push([event, properties.auth_provider]);
-      const { syncAnalyticsIdentity } = await import("./src/lib/analytics.ts");
-      const { prepareEmailSignupEvent, emailVerificationCallbackUrl, captureVerifiedEmailSignup, resolvePendingEmailSignupEvent } =
-        await import("./src/lib/emailSignupAnalytics.ts");
-      syncAnalyticsIdentity("CA", null);
-      const key = "clearup:pending-email-signup";
-      const email = "person@example.test";
-      const id = await prepareEmailSignupEvent(" Person@Example.Test ");
-      assert.ok(id);
-      const pending = storage.get(key);
-      assert.equal(pending.toLowerCase().includes(email), false);
-      const callback = async (candidate, address = email) => {
-        const resolvedId = await resolvePendingEmailSignupEvent(candidate, address);
-        return new URL(emailVerificationCallbackUrl("https://clearup.test", true, resolvedId));
-      };
-      for (const candidate of [id, null, null]) {
-        const url = await callback(candidate);
-        assert.equal(url.searchParams.get("signup_event_id"), id);
-        assert.equal(url.searchParams.get("next"), "builder");
-        assert.equal(url.searchParams.get("verified"), "1");
-      }
-      assert.equal((await callback("different-id")).searchParams.has("signup_event_id"), false);
-      for (const candidate of [id, null]) {
-        assert.equal((await callback(candidate, "other@example.test")).searchParams.has("signup_event_id"), false);
-      }
-      optedOut = true;
-      assert.equal((await callback(null)).searchParams.has("signup_event_id"), false);
-      optedOut = false;
-      storage.clear();
-      captureVerifiedEmailSignup(id);
-      assert.deepEqual(captures, []);
-      storage.set(key, pending);
-      captureVerifiedEmailSignup(id);
-      captureVerifiedEmailSignup(id);
-      assert.deepEqual(captures, [["signup_completed", "email"]]);
-      assert.equal((await callback(null)).searchParams.has("signup_event_id"), false);
-      storage.set(key, JSON.stringify({ ...JSON.parse(pending), expiresAt: 0 }));
-      assert.equal((await callback(null)).searchParams.has("signup_event_id"), false);
-      captureVerifiedEmailSignup(id);
-      storage.set(key, JSON.stringify({ id, expiresAt: Date.now() + 60_000 }));
-      assert.equal((await callback(id)).searchParams.get("signup_event_id"), id);
-      assert.equal((await callback(null)).searchParams.has("signup_event_id"), false);
-      assert.equal(captures.length, 1);`],
-    cwd: import.meta.dir + "/..",
-    env: { ...process.env, NODE_ENV: "development",
-      NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: "test-token",
-      NEXT_PUBLIC_POSTHOG_HOST: "https://us.i.posthog.com" },
-  });
-  expect(result.stderr.toString()).toBe("");
-  expect(result.exitCode).toBe(0);
 });

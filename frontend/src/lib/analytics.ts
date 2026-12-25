@@ -6,7 +6,7 @@ export { analyticsEnabled } from "@/lib/analytics-config";
 
 type AnalyticsEvent = "$pageview" | "builder_entered" | "product_added" | "routine_created"
   | "routine_exported_png" | "routine_viewed" | "routine_copied_to_builder" | "merchant_link_clicked"
-  | "product_viewed" | "routine_link_copied" | "catalog_search_empty" | "signup_completed";
+  | "product_viewed" | "routine_link_copied" | "catalog_search_empty";
 
 export type AnalyticsSurface = "builder" | "routine" | "product" | "catalog" | "routine_page" | "product_page";
 type AnalyticsProperties = {
@@ -24,7 +24,6 @@ type AnalyticsProperties = {
   currency?: "CAD" | "USD";
   layout_mode?: "1-col" | "2-col";
   active_category?: string;
-  auth_provider?: "email" | "google";
   $pathname?: string;
   $current_url?: string;
 };
@@ -32,7 +31,7 @@ type AnalyticsProperties = {
 const allowedEvents = new Set<string>([
   "$pageview", "$identify", "builder_entered", "product_added", "routine_created",
   "routine_exported_png", "routine_viewed", "routine_copied_to_builder", "merchant_link_clicked", "product_viewed",
-  "routine_link_copied", "catalog_search_empty", "signup_completed",
+  "routine_link_copied", "catalog_search_empty",
 ]);
 const allowedProperties = new Set([
   "token", // The SDK uses this public project token to route the event.
@@ -47,7 +46,6 @@ const allowedProperties = new Set([
 const eventProperties: Partial<Record<AnalyticsEvent, readonly (keyof AnalyticsProperties)[]>> = {
   routine_link_copied: ["is_own_routine"],
   catalog_search_empty: ["active_category"],
-  signup_completed: ["auth_provider"],
   merchant_link_clicked: ["merchant_name", "currency"],
   routine_exported_png: ["layout_mode"],
   routine_viewed: ["is_featured"],
@@ -117,7 +115,7 @@ function setAnalyticsViewer(viewer: typeof context) {
   for (const listener of contextListeners) listener();
 }
 const queueBeforeSession = new Set<AnalyticsEvent>([
-  "product_added", "signup_completed", "catalog_search_empty", "routine_link_copied",
+  "product_added", "catalog_search_empty", "routine_link_copied",
 ]);
 const pendingEvents: { event: AnalyticsEvent; properties: AnalyticsProperties }[] = [];
 

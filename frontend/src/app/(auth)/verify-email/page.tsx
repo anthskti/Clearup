@@ -6,11 +6,6 @@ import Link from "next/link";
 import AuthPage, { authLinkClass } from "@/components/auth/AuthPage";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
-import {
-  captureVerifiedEmailSignup,
-  emailVerificationCallbackUrl,
-  resolvePendingEmailSignupEvent,
-} from "@/lib/emailSignupAnalytics";
 
 type VerificationState = "loading" | "success" | "invalid" | "expired" | "error" | "idle";
 type ResendState = "idle" | "loading" | "sent" | "error";
@@ -28,7 +23,6 @@ function VerifyEmailContent() {
   const loginHref = returnToBuilder ? "/login?next=builder" : "/login";
   const token = searchParams.get("token");
   const verified = searchParams.get("verified") === "1";
-  const signupEventId = searchParams.get("signup_event_id");
   const queryError = searchParams.get("error");
   const callbackURL = searchParams.get("callbackURL") || "/";
   const emailFromQuery = searchParams.get("email");
@@ -47,11 +41,6 @@ function VerifyEmailContent() {
     promise: ReturnType<typeof authClient.verifyEmail>;
   } | null>(null);
   const outcome = queryError ? verificationFailure(queryError) : state;
-
-  useEffect(() => {
-    // Only genuine registrations receive this callback in their verification email.
-    if (verified && !queryError && !token) captureVerifiedEmailSignup(signupEventId);
-  }, [queryError, signupEventId, token, verified]);
 
   useEffect(() => {
     if (!token) return;
@@ -99,12 +88,9 @@ function VerifyEmailContent() {
     setResendError("");
 
     try {
-      // The login path has no event ID. Recover the registration's pending ID only
-      // from this browser and only when its normalized email digest matches.
-      const resendSignupEventId = await resolvePendingEmailSignupEvent(signupEventId, email);
       const { error } = await authClient.sendVerificationEmail({
         email,
-        callbackURL: emailVerificationCallbackUrl(window.location.origin, returnToBuilder, resendSignupEventId),
+        callbackURL: `${window.location.origin}/verify-email?verified=1${returnToBuilder ? "&next=builder" : ""}`,
       });
       if (error) {
         setResendState("error");
