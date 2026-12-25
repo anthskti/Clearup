@@ -47,7 +47,7 @@ test("unapproved automatic events and invalid pageviews are dropped", () => {
   expect(sanitizeAnalyticsEvent({ uuid: "test", event: "$pageview", properties: {} })).toBeNull();
 });
 
-test("analytics keeps supported event properties and excludes search text and private routine titles", () => {
+test("analytics keeps supported event properties and excludes search text", () => {
   function sanitize(event, properties) {
     return sanitizeAnalyticsEvent({ uuid: "test", event, properties }).properties;
   }
@@ -55,12 +55,6 @@ test("analytics keeps supported event properties and excludes search text and pr
   expect(sanitize("catalog_search_empty", {
     query: "person@example.test", active_category: "serum", surface: "catalog",
   })).toEqual({ active_category: "serum", surface: "catalog" });
-  expect(sanitize("routine_viewed", {
-    is_featured: false, routine_slug: "private", routine_title: "My draft",
-  })).toEqual({ is_featured: false });
-  expect(sanitize("routine_viewed", {
-    is_featured: true, routine_title: "Editorial routine",
-  })).toEqual({ is_featured: true, routine_title: "Editorial routine" });
   expect(sanitize("routine_link_copied", {
     surface: "routine_page", is_own_routine: false,
   })).toEqual({ surface: "routine_page", is_own_routine: false });
@@ -73,6 +67,27 @@ test("analytics keeps supported event properties and excludes search text and pr
   expect(sanitize("signup_completed", {
     auth_provider: "google", email: "person@example.test",
   })).toEqual({ auth_provider: "google" });
+});
+
+test("routine analytics sends only valid featured IDs and strips titles even for featured routines", () => {
+  function sanitize(event, properties) {
+    return sanitizeAnalyticsEvent({ uuid: "test", event, properties }).properties;
+  }
+
+  for (const title of ["Original title", "person@example.test"]) {
+    expect(sanitize("routine_viewed", {
+      is_featured: true, featured_routine_id: 42, routine_title: title,
+    })).toEqual({ is_featured: true, featured_routine_id: 42 });
+  }
+  expect(sanitize("routine_viewed", {
+    is_featured: false, featured_routine_id: 42, routine_title: "My draft",
+  })).toEqual({ is_featured: false });
+  for (const id of ["42", 0, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+    expect(sanitize("routine_viewed", {
+      is_featured: true, featured_routine_id: id,
+    })).toEqual({ is_featured: true });
+  }
+  expect(sanitize("routine_created", { featured_routine_id: 42 })).toEqual({});
 });
 
 test.each([

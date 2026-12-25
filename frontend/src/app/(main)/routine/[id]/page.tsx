@@ -209,7 +209,7 @@ export default async function ViewRoutine({ params }: RoutineProps) {
             )}
             <div className="mt-4 flex items-start gap-2">
               <RoutineSharePanel routineId={id} data={shareCard} isOwnRoutine={effectiveUser?.id === routineData.userId} />
-              <RoutineActions routine={{ id: routineData.id, userId: routineData.userId, name: routineData.name, description: routineData.description, skinTypeTags: routineData.skinTypeTags, products: routineProducts }} canDelete={canEditRoutine} isFeatured={Boolean(featuredRoutine)} featuredTitle={featuredRoutine?.name} />
+              <RoutineActions routine={{ id: routineData.id, userId: routineData.userId, name: routineData.name, description: routineData.description, skinTypeTags: routineData.skinTypeTags, products: routineProducts }} canDelete={canEditRoutine} featuredRoutineId={featuredRoutine?.routineId} />
             </div>
           </aside>
         </header>

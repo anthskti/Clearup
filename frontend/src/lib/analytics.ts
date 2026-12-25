@@ -19,7 +19,7 @@ type AnalyticsProperties = {
   routine_relationship?: "own" | "other";
   is_own_routine?: boolean;
   is_featured?: boolean;
-  routine_title?: string;
+  featured_routine_id?: number;
   merchant_name?: string;
   currency?: "CAD" | "USD";
   layout_mode?: "1-col" | "2-col";
@@ -71,9 +71,9 @@ export function sanitizeAnalyticsEvent(event: CaptureResult | null): CaptureResu
       || (typeof value === "number" && Number.isFinite(value))),
   ));
   if (event.event === "routine_viewed" && properties.is_featured === true) {
-    const title = event.properties.routine_title;
-    if (typeof title === "string" && title.trim() && title.length <= 160) {
-      properties.routine_title = title;
+    const featuredRoutineId = event.properties.featured_routine_id;
+    if (typeof featuredRoutineId === "number" && Number.isSafeInteger(featuredRoutineId) && featuredRoutineId > 0) {
+      properties.featured_routine_id = featuredRoutineId;
     }
   }
   const productId = event.properties.product_id;

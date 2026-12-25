@@ -15,11 +15,10 @@ import type { RoutineWithProducts } from "@/types/routine";
 interface Props {
   routine: Pick<RoutineWithProducts, "id" | "userId" | "name" | "description" | "skinTypeTags" | "products">;
   canDelete: boolean;
-  isFeatured: boolean;
-  featuredTitle?: string;
+  featuredRoutineId?: number;
 }
 
-export default function RoutineActions({ routine, canDelete, isFeatured, featuredTitle }: Props) {
+export default function RoutineActions({ routine, canDelete, featuredRoutineId }: Props) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [confirmCopy, setConfirmCopy] = useState(false);
   const [copyError, setCopyError] = useState("");
@@ -34,10 +33,10 @@ export default function RoutineActions({ routine, canDelete, isFeatured, feature
     lastViewedId.current = routine.id;
     captureAnalytics("routine_viewed", {
       surface: "routine", product_count: productCount, routine_relationship: relationship,
-      is_featured: isFeatured,
-      ...(isFeatured && featuredTitle ? { routine_title: featuredTitle } : {}),
+      is_featured: featuredRoutineId !== undefined,
+      featured_routine_id: featuredRoutineId,
     });
-  }, [viewer, routine.id, productCount, relationship, isFeatured, featuredTitle]);
+  }, [viewer, routine.id, productCount, relationship, featuredRoutineId]);
 
   function copy(replace: boolean) {
     setCopyError("");

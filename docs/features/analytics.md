@@ -49,7 +49,7 @@ PostHog keeps its analytics identity in memory. Guests can be linked across in-a
 | `product_added` | New catalog or custom product appears in the committed builder draft; initial hydration and copied drafts are excluded. |
 | `routine_created` | Server save succeeds; the same returned routine ID is counted once per builder mount. |
 | `routine_exported_png` | Prepared image download is handed to the browser, or native share resolves successfully. Includes product count and actual column layout. |
-| `routine_viewed` | An existing routine's actions mount after auth resolves. Includes own/other relationship and featured status. Only featured routines include their public editorial title. |
+| `routine_viewed` | An existing routine's actions mount after auth resolves. Includes own/other relationship and featured status. Featured views include the public routine ID, which stays the same when the title changes. |
 | `routine_copied_to_builder` | Draft storage writes complete successfully, including confirmed replacement. |
 | `merchant_link_clicked` | Normal/keyboard or middle-click on a product or routine merchant link. Includes merchant name, currency, and page surface. |
 | `product_viewed` | Product details mount after auth resolves. Includes the public product ID. |
