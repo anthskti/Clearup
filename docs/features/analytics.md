@@ -1,6 +1,6 @@
 # Clearup analytics
 
-PostHog collection currently runs **only in local development** (`NODE_ENV=development`), and only when both `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN` and `NEXT_PUBLIC_POSTHOG_HOST` are configured. Production builds do not initialize the SDK, even with these variables set. Production consent and rollout remain a separate decision.
+PostHog can run in development and production when both `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN` and `NEXT_PUBLIC_POSTHOG_HOST` are set. Use the public project token and the direct PostHog Cloud ingestion URL for the project's region. Set both variables in the frontend deployment environment and deploy a new build after adding or changing them. Use a separate test project for development and previews.
 
 The browser sends directly to PostHog Cloud. MCP is used to inspect data; it is not in the delivery path. Vercel Web Analytics and Speed Insights remain installed during verification.
 
@@ -40,7 +40,7 @@ These paths are relative to the repository root. Status describes each batch, so
 
 `src/instrumentation-client.ts` initializes the SDK once. `src/lib/analytics.ts` owns the environment gate, identity handling, allowed events and properties, and the send-boundary filter. `AnalyticsTracker` synchronizes identity after auth settles. Product and routine views wait for the tracker to be ready. Query-only filter changes and React effect replays do not add pageviews. Public detail paths use templates with identifiers removed; account/admin/auth/unknown routes are excluded.
 
-PostHog keeps its analytics identity in memory. Guests can be linked across in-app navigation, and a full page reload starts a new guest identity. Signed-in sessions use the internal account ID for retention metrics, and sign-out or account switching resets the SDK identity. When PostHog is enabled, collection starts on by default and visitors can turn it off in **Your Privacy Choices** on `/privacy`. PostHog stores that choice in the browser's local storage, separate from the builder draft. Turning collection off prevents new events from being captured. Requests already queued or in flight can still finish. Automatic interactions, replay, heatmaps, web vitals, exceptions, campaign capture, and referrer capture remain disabled.
+PostHog keeps its analytics identity in memory. Guests can be linked across in-app navigation, and a full page reload starts a new guest identity. Signed-in sessions use the internal account ID for retention metrics, and sign-out or account switching resets the SDK identity. In production builds, collection starts only after visitors turn it on in **Your Privacy Choices** on `/privacy`. Local development starts on by default when configured. PostHog stores the choice in the browser's local storage. Turning collection off prevents new events from being captured. Requests already queued or in flight can still finish. Automatic interactions, replay, heatmaps, web vitals, exceptions, campaign capture, and referrer capture remain disabled.
 
 | Event | Trigger |
 | --- | --- |
@@ -59,4 +59,4 @@ PostHog keeps its analytics identity in memory. Guests can be linked across in-a
 
 Events include version, selected region, guest/authenticated state, and relevant properties such as surface, item kind, product count, export method, and own/other relationship. Search text, private routine titles, notes, emails, URL query strings, and full referrers are excluded.
 
-Verify with an unblocked normal browser against the intended test project. Automated browsers may be filtered by PostHog. The batch-one `clearup:posthog-test` trigger has been removed; use the real actions above. Do not enable production collection before reviewing consent, retention, the privacy policy, and environment-specific project configuration.
+Verify with an unblocked normal browser against the intended test project. Automated browsers may be filtered by PostHog. For a production build, verify that the privacy switch starts off, events appear after opting in, and new events stop after opting out.

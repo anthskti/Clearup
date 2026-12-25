@@ -75,18 +75,28 @@ test("analytics keeps supported event properties and excludes search text and pr
   })).toEqual({ auth_provider: "google" });
 });
 
-test.each(["production", "development"])("%s skips SDK initialization when tracking is disabled or unconfigured", (environment) => {
+test.each([
+  ["production", "test-token", "https://us.i.posthog.com", { optOutByDefault: true }],
+  ["development", "test-token", "https://us.i.posthog.com", { optOutByDefault: false }],
+  ["production", "", "https://us.i.posthog.com", null],
+  ["production", "test-token", "", null],
+  ["test", "test-token", "https://us.i.posthog.com", null],
+])("%s initializes PostHog only in configured builds", (environment, token, host, expected) => {
   const result = Bun.spawnSync({
     cmd: [process.execPath, "--eval", `import posthog from "posthog-js";
+      let config = null;
+      posthog.init = (_token, options) => {
+        config = { optOutByDefault: options.opt_out_capturing_by_default };
+      };
       await import("./src/instrumentation-client.ts");
-      console.log(JSON.stringify({ initialized: posthog.__loaded }));`],
+      console.log(JSON.stringify(config));`],
     cwd: import.meta.dir + "/..",
     env: { ...process.env, NODE_ENV: environment,
-      NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: environment === "production" ? "test-token" : "",
-      NEXT_PUBLIC_POSTHOG_HOST: "https://us.i.posthog.com" },
+      NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: token,
+      NEXT_PUBLIC_POSTHOG_HOST: host },
   });
   expect(result.exitCode).toBe(0);
-  expect(JSON.parse(result.stdout.toString())).toEqual({ initialized: false });
+  expect(JSON.parse(result.stdout.toString())).toEqual(expected);
 });
 
 test("identity changes reset accounts, and a capture failure does not escape", () => {

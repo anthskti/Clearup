@@ -19,9 +19,9 @@ if (analyticsEnabled && projectToken && apiHost) {
     disable_session_recording: true,
     disable_surveys: true,
     person_profiles: "identified_only",
-    // Local development only; keep returning test visits and login/logout linked correctly.
     // Keep identity and event properties in memory; only consent uses localStorage.
     persistence: "memory",
+    opt_out_capturing_by_default: process.env.NODE_ENV === "production",
     opt_out_capturing_persistence_type: "localStorage",
     respect_dnt: true,
     cross_subdomain_cookie: false,

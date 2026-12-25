@@ -6,7 +6,7 @@ import { SUPPORT_EMAIL, SUPPORT_MAILTO } from "@/constants/mail";
 
 export const metadata: Metadata = {
   title: "Privacy policy | Clearup",
-  description: "How Clearup handles account information, public routines, and profile photos.",
+  description: "How Clearup handles account information, public routines, profile photos, and optional product analytics.",
 };
 
 const sections = [
@@ -26,7 +26,7 @@ export default function PrivacyPage() {
       currentPage="/privacy"
       title="Privacy policy"
       description="What information Clearup uses, what you share publicly, and the choices you have."
-      updated={{ date: "2026-11-06", label: "November 6, 2026" }}
+      updated={{ date: "2026-11-25", label: "November 25, 2026" }}
       sections={sections}
     >
       <section id="information-we-collect">
@@ -119,6 +119,10 @@ export default function PrivacyPage() {
             host the profile photo associated with your Google account.
           </li>
           <li>
+            <strong>PostHog</strong> processes optional product analytics on our
+            behalf to help us understand which Clearup features people use.
+          </li>
+          <li>
             <strong>Vercel Web Analytics and Speed Insights</strong> {""}help us
             understand page usage, browser and device characteristics, and site
             performance. Read the provider&apos;s{" "}
@@ -131,19 +135,20 @@ export default function PrivacyPage() {
       <section id="your-privacy-choices">
         <h2>Your Privacy Choices</h2>
         <p>
-          Clearup uses PostHog for limited product analytics in development
-          builds. Product analytics is not currently enabled for production
-          visitors. When enabled, it records filtered events about public page
-          visits and product use, such as routine actions and product views. It
-          does not record form contents or routine notes. Events from signed-in
-          sessions are linked to a Clearup account ID.
+          PostHog product analytics starts off for visitors. If you turn it on,
+          your browser sends PostHog limited information about public pages you
+          visit, actions such as viewing products or using the routine builder,
+          and browser and device characteristics. Events from signed-in
+          sessions are linked to an internal Clearup account ID. We exclude
+          email addresses, passwords, search text, and routine notes from these
+          events. We do not use PostHog session recordings.
         </p>
         <p>
-          You can turn product analytics off below. Your choice is saved in this
-          browser&apos;s local storage. Turning it off stops future PostHog
-          collection from this browser; an event already in flight or queued
-          before the change may still be sent. Turning it back on resumes
-          collection.
+          You can change your choice below at any time. Clearup saves it in
+          this browser&apos;s local storage, separate from the cookies used to
+          keep you signed in. Turning analytics off stops new PostHog events.
+          Events already queued or in flight may still be sent. This setting
+          applies to PostHog product analytics.
         </p>
         <AnalyticsConsentControl />
       </section>
